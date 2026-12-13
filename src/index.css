@@ -1,0 +1,244 @@
+@import 'tailwindcss';
+
+/* ------------------------------------------------------------------
+   AtlasPulse design tokens
+   Dark is the default. Light is a full re-map, not an inversion.
+   ------------------------------------------------------------------ */
+:root,
+[data-theme='dark'] {
+  --ap-bg: #08090b;
+  --ap-elev: #0b0d10;
+  --ap-surface: #101317;
+  --ap-surface-2: #151920;
+  --ap-line: #1e232b;
+  --ap-line-strong: #2a313b;
+  --ap-ink: #e9edf3;
+  --ap-muted: #9aa4b2;
+  --ap-dim: #6d7683;
+  --ap-accent: #2dd4bf;
+  --ap-accent-strong: #5eead4;
+  --ap-accent-ink: #052e2b;
+  --ap-accent-soft: rgb(45 212 191 / 0.12);
+  --ap-ok: #3ddc97;
+  --ap-warn: #f0b429;
+  --ap-danger: #f2555a;
+  --ap-info: #7aa7ff;
+  --ap-shadow: 0 1px 0 rgb(255 255 255 / 0.03), 0 18px 40px -24px rgb(0 0 0 / 0.9);
+  --ap-grid: rgb(255 255 255 / 0.035);
+  --ap-glow: radial-gradient(60% 55% at 50% 0%, rgb(45 212 191 / 0.13), transparent 70%);
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --ap-bg: #f6f7f9;
+  --ap-elev: #ffffff;
+  --ap-surface: #ffffff;
+  --ap-surface-2: #f1f3f7;
+  --ap-line: #e2e6ec;
+  --ap-line-strong: #cbd3dd;
+  --ap-ink: #101419;
+  --ap-muted: #56606e;
+  --ap-dim: #858e9c;
+  --ap-accent: #0f766e;
+  --ap-accent-strong: #0d9488;
+  --ap-accent-ink: #f0fdfa;
+  --ap-accent-soft: rgb(13 148 136 / 0.1);
+  --ap-ok: #0f8a5f;
+  --ap-warn: #a16207;
+  --ap-danger: #c2262c;
+  --ap-info: #2563eb;
+  --ap-shadow: 0 1px 2px rgb(16 20 25 / 0.04), 0 12px 32px -20px rgb(16 20 25 / 0.35);
+  --ap-grid: rgb(16 20 25 / 0.045);
+  --ap-glow: radial-gradient(60% 55% at 50% 0%, rgb(13 148 136 / 0.1), transparent 70%);
+  color-scheme: light;
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', monospace;
+
+  --color-bg: var(--ap-bg);
+  --color-elev: var(--ap-elev);
+  --color-surface: var(--ap-surface);
+  --color-surface-2: var(--ap-surface-2);
+  --color-line: var(--ap-line);
+  --color-line-strong: var(--ap-line-strong);
+  --color-ink: var(--ap-ink);
+  --color-muted: var(--ap-muted);
+  --color-dim: var(--ap-dim);
+  --color-accent: var(--ap-accent);
+  --color-accent-strong: var(--ap-accent-strong);
+  --color-accent-ink: var(--ap-accent-ink);
+  --color-accent-soft: var(--ap-accent-soft);
+  --color-ok: var(--ap-ok);
+  --color-warn: var(--ap-warn);
+  --color-danger: var(--ap-danger);
+  --color-info: var(--ap-info);
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --shadow-panel: var(--ap-shadow);
+}
+
+@layer base {
+  * {
+    border-color: var(--ap-line);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    background-color: var(--ap-bg);
+    color: var(--ap-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'ss01';
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--ap-accent);
+    color: var(--ap-accent-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ap-accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--ap-line-strong);
+    border-radius: 8px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+}
+
+@layer components {
+  .ap-numeric {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  .ap-grid-bg {
+    background-image: linear-gradient(to right, var(--ap-grid) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--ap-grid) 1px, transparent 1px);
+    background-size: 64px 64px;
+  }
+
+  .ap-radial-glow {
+    background-image: var(--ap-glow);
+  }
+
+  .ap-hairline {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  }
+
+  .ap-fade-in {
+    animation: ap-fade 220ms ease-out both;
+  }
+
+  .ap-rise {
+    animation: ap-rise 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .ap-no-scrollbar {
+    scrollbar-width: none;
+  }
+  .ap-no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes ap-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ap-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ap-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Leaflet: fit the shell and the theme */
+.leaflet-container {
+  background: var(--ap-surface-2);
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+.leaflet-control-attribution {
+  background: color-mix(in srgb, var(--ap-surface) 85%, transparent) !important;
+  color: var(--ap-muted) !important;
+  font-size: 10px !important;
+}
+.leaflet-control-attribution a {
+  color: var(--ap-accent) !important;
+}
+.leaflet-bar,
+.leaflet-control-zoom a {
+  background: var(--ap-surface) !important;
+  color: var(--ap-ink) !important;
+  border-color: var(--ap-line) !important;
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--ap-elev) !important;
+  color: var(--ap-ink) !important;
+  box-shadow: var(--ap-shadow);
+}
+[data-theme='dark'] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(1.14) contrast(0.84) saturate(0.5);
+}
