@@ -57,3 +57,8 @@ export function temperatureLabel(unit: Preferences['temperatureUnit']): string {
 export function distanceLabel(unit: Preferences['distanceUnit']): string {
   return unit === 'km' ? 'km' : 'mi';
 }
+
+export function formatDistance(kilometres: number, unit: Preferences['distanceUnit']): string {
+  const value = unit === 'km' ? kilometres : kilometres * 0.621371;
+  return `${value.toFixed(1)} ${distanceLabel(unit)}`;
+}

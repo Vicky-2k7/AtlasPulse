@@ -6,8 +6,8 @@ export function Footer() {
     <footer className="mt-10 border-t border-line px-4 py-6 sm:px-6 lg:px-8">
       <div className="mx-auto flex w-full max-w-[1480px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="max-w-xl text-[11px] leading-relaxed text-dim">
-          AtlasPulse names the provider on every data panel. When a source is not connected, the panel says so
-          and shows nothing in its place.
+          AtlasPulse names the provider on every data panel. Public-source results include their fetch time;
+          unavailable and credentialed sources remain clearly labelled.
         </p>
         <div className="flex flex-wrap items-center gap-4 text-[11px] text-dim">
           {LEGAL_LINKS.map((link) => (
@@ -15,7 +15,7 @@ export function Footer() {
               {link.label}
             </Link>
           ))}
-          <span className="ap-numeric text-dim/70">v0.3.0 · Phase 1</span>
+          <span className="ap-numeric text-dim/70">v0.3.0 · Local prototype</span>
         </div>
       </div>
     </footer>

@@ -1,122 +1,95 @@
 # API Integrations
 
-All results below were produced by real HTTP calls on 2026-12-13 from this machine. "Verified" means a response was received and inspected. It is not a guarantee for future availability.
+Updated 2026-12-14. Requests from this prototype are made by the browser. A successful probe means the endpoint returned the inspected response at that time; it is not an uptime or licensing guarantee.
 
-## Summary matrix
+## Status
 
-| Provider | Purpose | Key | Verified | Status | Main limit | Cache |
-| --- | --- | --- | --- | --- | --- | --- |
-| Open-Meteo | Weather, forecast, air quality | No | Yes 200 | Ready | 10k/day, 5k/h, 600/min free, **non-commercial** | 15 min |
-| GDELT DOC 2.0 ArtList | News search | No | 429 x4 | Degraded from this IP | 1 request / 5 s asked; 250 records max | 10 min |
-| GDELT Context 2.0 | News with matching sentence, 72 h | No | Yes 200 | Ready as primary news | same throttle | 10 min |
-| Frankfurter | FX reference rates | No | Yes 200 | Ready | Not stated; be polite | 6 h |
-| USGS FDSN | Earthquakes | No | Yes 200 | Ready | Use `limit`, be modest | 5 min |
-| REST Countries v5 | Country profiles | **Yes** | v3.1 dead, v5 needs key | Blocked until key | Free 1,000 req/month; 20 req/10 s | 24 h snapshot |
-| NASA APOD (WordPress JSON) | Image of the day | No | Yes 200 | Ready | WordPress API, `per_page` ≤ 25 | 3 h |
-| NASA api.nasa.gov (optional) | Other NASA data | Yes | 503 on APOD | Optional | 1,000/h with key, 30/h DEMO_KEY | as used |
-| OpenAQ v3 | Air quality | **Yes** | 401 without key | Blocked until key | 60/min, 2,000/h | 30 min |
-| Nominatim | Geocoding | No | 200 with UA + Referer, 403 without | Ready with care | 1 req/s absolute max, UA + Referer required | 24 h |
-| OSM tiles / Leaflet | Map base | No | n/a | Ready | Tile usage policy; attribution required | browser |
+| Provider | Use in AtlasPulse | Authentication | Prototype status | Cache |
+| --- | --- | --- | --- | --- |
+| Open-Meteo Forecast | Current weather, hourly and daily forecast | None | Connected; JSON is shape-validated | 15 min, memory only |
+| Open-Meteo Geocoding | Explicit place search in the location dialog | None | Connected; results are selected by the user | 24 h, memory only |
+| Frankfurter v2 | Blended reference rates, conversion, table and history | None | Connected; provider contributions and dates are preserved | 6 h, memory only |
+| GDELT Context 2.0 | News search with matching context | None | Connected; 5 s request spacing per browser tab | 10 min, memory only |
+| USGS FDSN | Earthquake list, statistics and map layer | None | Connected; GeoJSON is normalized | 5 min, memory only |
+| NASA APOD WordPress feed | Astronomy image and entry by date | None | Connected; media is linked, not re-hosted | 3 h, memory only |
+| REST Countries v5 | Country search and profiles | Bearer key | Not integrated; current no-key probe returns 401 | None |
+| OpenAQ v3 | Air-quality stations and readings | `X-API-Key` | Not integrated; current no-key probe returns 401 | None |
+| AI model | Grounded assistant responses | Server credential | Not integrated; no model call is made | None |
+| OpenStreetMap raster tiles | Interactive map base | None | Connected in the browser with attribution | Browser/provider controlled |
 
-## A. Open-Meteo — weather
+The browser cache has a 100-entry cap and is lost when the page/module is restarted. When a provider fails after a cached value expires, the app may show that previous response with a stale label and warning. It never labels that fallback as fresh.
 
-- Base: `https://api.open-meteo.com/v1/forecast`
-- Verified request: `current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation,weather_code&daily=sunrise,sunset&timezone=auto&latitude=51.5&longitude=-0.12` → 200, 988 bytes. Response contains `current`, `current_units`, `daily`, `timezone`, `elevation`.
-- Hourly forecast: add `hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m`.
-- Daily: `daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,sunrise,sunset`.
-- Air quality is a separate host: `https://air-quality-api.open-meteo.com/v1/air-quality` with `current=pm2_5,pm10,european_aqi`.
-- Limits (their terms page): free is for non-commercial use, under 10,000 calls/day, 5,000/hour, 600/minute. Commercial use requires a paid plan. **This is a business decision, not only a technical one.**
-- Licence: CC-BY 4.0, attribution "Weather data by Open-Meteo.com" required.
-- Mapping: WMO weather code → label and icon in `lib/wmo.ts`.
+## Current public integrations
 
-## B. GDELT — news
+### Open-Meteo
 
-Base: `https://api.gdeltproject.org/api/v2/doc/doc`
+- Forecast: `https://api.open-meteo.com/v1/forecast` with current, hourly and daily fields, coordinates and automatic timezone.
+- Geocoding: `https://geocoding-api.open-meteo.com/v1/search`; the user submits a place query and chooses a result before coordinates are saved.
+- Response fields are validated before use. Weather and geocoding data are attributed in the UI.
+- The [current pricing page](https://open-meteo.com/en/pricing) lists the free Standard API at 600 calls/minute, 5,000/hour, 10,000/day and 300,000/month. It is non-commercial and requires attribution. Commercial use requires a subscription with a commercial-use licence. No paid plan is configured.
 
-Two modes were tested:
+### Frankfurter
 
-1. `mode=artlist&format=json&maxrecords=N&timespan=1d&sort=datedesc`
-   - HTTP 429 on all four attempts (gaps of 6 s, 22 s, 45 s), body: "Please limit requests to one every 5 seconds…".
-2. `mode=timelinevol&format=json&timespan=7d` → 200, timeline series returned.
-3. Context API `https://api.gdeltproject.org/api/v2/context/context?query=earthquake&format=json&maxrecords=2` → 200 with real articles: `url`, `title`, `seendate`, `socialimage`, plus matching context text.
+- The current v2 service describes rates from 132 central banks and other official sources. By default, rates are blended across available sources; they are not ECB-only. The UI requests `expand=providers` and displays the contributing provider keys and observation dates.
+- Single rate: `GET https://api.frankfurter.dev/v2/rate/EUR/USD?expand=providers`; response includes `{date, base, quote, rate, providers[]}`.
+- Table: `GET /v2/rates?base=EUR&quotes=USD,GBP&expand=providers`; response is an array of rate records. v2 uses `quotes`; `symbols` on the tested v2 request returned 422.
+- History: `GET /v2/rates?from=YYYY-MM-DD&to=YYYY-MM-DD&base=EUR&quotes=USD&expand=providers`; response is a dated array. It is cached for six hours and rendered as a daily series.
+- Each `providers[]` entry contains a provider key, its observation date and its rate; `excluded: true` marks an observation left out of the blend. The UI preserves this metadata and links to [Frankfurter's provider key directory](https://frankfurter.dev/providers/).
+- The UI labels values as daily reference rates, never market quotes. Frankfurter's current license page says the service code is MIT and underlying rates are public data shared for information; contributing central banks and other sources may have their own terms. See [API documentation](https://frankfurter.dev/), [methodology](https://frankfurter.dev/methodology/) and [license](https://frankfurter.dev/license/). No global commercial-rights claim is made for every upstream source.
+- The Frankfurter docs do not state a numeric request quota on the reviewed page. The prototype caches for six hours and retries once; recheck current policy before production use.
 
-Design response:
-- Primary feed: Context 2.0 (72 h window). It also gives a sentence to quote, which makes AI summaries groundable.
-- Secondary: ArtList with a strict one-call-per-5-seconds limiter and a D1 cache; treat 429 as expected and show the last successful fetch.
-- Never synthesise a headline. If both modes fail, the news card shows "News temporarily unavailable" with the last update time and the provider's status page link.
-- Fields used: `url`, `title`, `domain`, `language`, `sourcecountry`, `seendate`, `socialimage`. No article body is returned by GDELT. AI summaries must therefore use headline + matching sentence + the user's own pasted text, and say so.
-- Archive window: latest 3 months for articles, 72 h for Context. Time filtering uses `timespan` or `startdatetime`/`enddatetime`.
-- Attribution: "News discovery by GDELT Project", with the article's own domain shown next to each headline.
+### GDELT Context 2.0
 
-## C. Frankfurter — currency
+- Endpoint: `https://api.gdeltproject.org/api/v2/context/context` with `query`, `format=json`, `maxrecords=50` and `timespan`.
+- AtlasPulse filters include query text, topic, country and domain. The first query is sent to GDELT; results link to publishers and show their domain/context.
+- Response `articles[]` is validated and normalized from fields such as `url`, `title`, `seendate`, `domain`, `language`, `sourcecountry` and `sentence`.
+- The client spaces requests by at least five seconds within a tab. Browser-side throttling and memory caching do not coordinate multiple browsers or devices; a shared service limiter requires a server.
+- ArtList is not used; earlier probes were rate-limited. GDELT's terms say its released datasets may be used commercially without fee. That does not transfer rights to underlying publisher articles; AtlasPulse links to publisher sources and does not reproduce article bodies. Review [GDELT terms and documentation](https://www.gdeltproject.org/).
 
-- Base v2: `https://api.frankfurter.dev/v2`
-- Verified:
-  - `GET /v2/rates?base=USD` → 200, array of `{date, base, quote, rate}`.
-  - `GET /v2/rate/EUR/USD` → 200 `{date, base, quote, rate}`.
-  - `GET /v2/currencies` → 200, includes `type: "fiat" | "crypto"`.
-  - `GET /v1/2025-01-02..2025-01-06?base=EUR&symbols=USD` → 200 time series. v1 still serves history.
-- These are daily reference rates, ECM-sourced. UI wording: "Reference rate, published 2026-12-13", never "live market price".
-- Filter to `type=fiat` for the main converter; show crypto only behind an explicit toggle, labelled as reference data.
-- Cache 6 h, plus last-updated date shown on every widget.
+### USGS FDSN event API
 
-## D. USGS — earthquakes
+- Endpoint: `https://earthquake.usgs.gov/fdsnws/event/1/query`, GeoJSON with `starttime`, `minmagnitude`, `limit=500`, `orderby=time` and `eventtype=earthquake`.
+- `FeatureCollection.features[]` is validated, then normalized from `properties` and `[longitude, latitude, depth]` coordinates. Place and sorting filters operate on returned records; time and magnitude are sent to USGS.
+- The UI links to the original USGS event. USGS identifies most USGS-authored information as public domain but notes that some material may be third-party; check event content and imagery before reuse. See [USGS copyright and credit guidance](https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits). The app caps each query at 500 records; the reviewed FDSN docs do not state a numeric global request quota.
 
-- Base: `https://earthquake.usgs.gov/fdsnws/event/1/query`
-- Verified: `format=geojson&starttime=2026-12-10&minmagnitude=4.5&limit=2` → 200. Response is a GeoJSON `FeatureCollection` with `metadata` and `features[]`, properties `mag`, `place`, `time`, `url`, `detail`, geometry `coordinates [lon, lat, depth]`.
-- Useful params: `minmagnitude`, `maxmagnitude`, `starttime`, `endtime`, `limit`, `orderby=time`, `eventtype=earthquake`.
-- No key. Public, US Government data, no copyright.
-- Cap `limit` at 500. Cache 5 min. Always show event time in the user's local time and the UTC time.
+### NASA APOD
 
-## E. REST Countries — countries
+- The app uses `https://science.nasa.gov/wp-json/wp/v2/apod-basic/{YYMMDD}`, not the legacy `api.nasa.gov/planetary/apod` endpoint that previously returned 503 in a probe.
+- The feed returns an entry with title, explanation, media type, URL, author credit and permalink. The page strips HTML from the explanation, links to the official entry and does not re-host images.
+- Credits and rights vary by entry. NASA guidance says some NASA materials are not free of copyright restrictions; preserve the supplied credit/copyright and check the specific entry before reuse. See [NASA image and media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/). The feed's numerical request quota was not found in the reviewed documentation; this app caches APOD entries for three hours.
 
-**Important finding.** `https://restcountries.com/v3.1/...` now answers 301 to a static file that returns:
+### OpenStreetMap tiles
 
-```json
-{"success": false, "errors": [{"code": "countries.version_deprecated", "message": "... migrate to our new version (v5)."}]}
-```
+- Leaflet requests tiles directly from `https://tile.openstreetmap.org/{z}/{x}/{y}.png` by default. Visible attribution links to OpenStreetMap contributors; the endpoint can be configured with `VITE_TILE_URL` and `VITE_TILE_ATTRIBUTION`.
+- Follow the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/). The public tile service has no service-level guarantee and is not a bulk/offline tile source. OpenStreetMap data is under ODbL; attribution must remain visible.
 
-- Current API: `https://api.restcountries.com/countries/v5`, `Authorization: Bearer <key>`.
-- Shape is JSON:API-like: `{ data: { objects: [...], meta: {...} } }`. Field names changed (for example `names.common`, `codes.alpha_2`, `flag.emoji`).
-- Endpoints: `GET /countries/v5?limit=100&response_fields=...`, `/name?q=`, `/code?q=`, `/names.common?q=`, `/capitals/{name}`, `/borders/{code}`.
-- Limits: free 1,000 requests/month, 20 requests/10 s at the edge. Premium fields (for example `leaders`) are paid.
-- Design response: one daily snapshot of ~250 countries into D1 (2 requests/day ≈ 60/month). All country pages read D1. Flags use the REST Countries flag CDN or `flagcdn.com`.
-- Fallback if the key is missing: the country explorer shows data from the last snapshot only, and a clear "country data unavailable" state. No invented profiles.
+## Credentialed providers not connected
 
-## F. Maps
+### REST Countries v5
 
-- Leaflet 1.9.4 + OpenStreetMap raster tiles. Attribution rendered permanently: "© OpenStreetMap contributors".
-- Geocoding: Nominatim `/search?format=jsonv2&limit=5&addressdetails=1`.
-  - Verified 403 when no `Referer` was sent, 200 with `User-Agent: AtlasPulse/0.1 (url; contact)` and `Referer: <app origin>`.
-  - Policy: absolute max 1 request/second for the whole application, not per user. Cache 24 h in D1. No bulk geocoding, no autocomplete against the public service on every keystroke.
-  - Autocomplete uses local data first (countries + cached cities). Nominatim is called only on submit, or after 500 ms idle with a server-side limiter.
-- Map tiles are loaded by the browser, not proxied. `VITE_TILE_URL` makes the provider configurable.
+- v3.1 is deprecated. The v5 API requires an authorization key; the no-key probe returns HTTP 401. A numeric quota was not confirmed from public documentation in this review; verify current quota and terms before implementation.
+- The planned credential must stay on a server route and must never be included in a `VITE_` variable. No route, secret or country dataset is currently configured, so country search is not offered.
+- Review the official [REST Countries API documentation](https://restcountries.com/) for current schema, quota, service and reuse terms.
 
-## G. NASA
+### OpenAQ v3
 
-- **Legacy APOD `https://api.nasa.gov/planetary/apod?api_key=...` returned HTTP 503** ("upstream connect error… connection timeout").
-- **Working source:** `https://science.nasa.gov/wp-json/wp/v2/apod-basic?per_page=1` → 200, real entry for 2026-12-13 ("Geminid Meteors over MAGIC Telescopes").
-  - Fields: `date`, `post_id`, `title`, `permalink`, `media_type` (`image|video|iframe`), `explanation`, `credit`, `copyright`, `alt`, `url`, `hdurl`.
-  - Single date: `/apod-basic/{YYMMDD}`. Range: `?date_from=YYMMDD&date_to=YYMMDD`. `per_page` max 25.
-  - Note: `explanation` can contain HTML. Sanitise before render.
-- Optional secondary: `api.nasa.gov` with a server key for other endpoints; 1,000 requests/hour. `DEMO_KEY` is 30/hour, 50/day and is for development only.
-- Cache 3 h. Always link to the APOD permalink and show the credit line.
+- Calls require the `X-API-Key` header; the no-key probe returns HTTP 401. Coverage and measurement freshness vary by station. A production implementation must show station identity, measurement time, units and missing/old readings.
+- No server proxy, secret or data request is currently configured. The air page retains local location management and explains the missing integration; it does not show an invented measurement or dead station search.
+- The current quota was not confirmed because unauthenticated requests are rejected. Before implementation, verify current rate limits and each underlying dataset's licence via [OpenAQ API documentation](https://docs.openaq.org/).
 
-## H. OpenAQ — air quality
+### Assistant model
 
-- Verified without a key: `GET https://api.openaq.org/v3/locations?limit=1` → 401 `{"message":"Unauthorized. A valid API key must be provided in the X-API-Key header."}`
-- Key: free account at `explore.openaq.org/register`, header `X-API-Key`.
-- Endpoints: `/v3/locations?coordinates=lat,lon&radius=25000&limit=5`, `/v3/locations/{id}/latest`, `/v3/sensors/{id}/measurements/hourly`, `/v3/sensors/{id}/measurements/daily`.
-- Limits: 60/minute, 2,000/hour.
-- Data reality: station coverage is uneven and some sensors report late. UI must show station name, last measurement time and "no recent data" when the newest reading is older than 24 h.
-- PM2.5 and PM10 are the only pollutants in scope. Units are µg/m³. Do not convert to an AQI number unless the index formula and source are named; show raw values plus the Open-Meteo European AQI where available, labelled by source.
+- The composer validates and records the prompt in the page session, then explicitly reports that no provider is configured. It sends no request to a model.
+- Enable only after a server-side credential, source retrieval, response validation, user/data boundaries and usage limits are implemented. See [environment variables](ENVIRONMENT_VARIABLES.md); no model key is configured.
 
-## Uniform handling rules
+## Shared request handling
 
-1. Timeout 8 s (AI 30 s). Abort and classify as `UPSTREAM_TIMEOUT`.
-2. Retry: 2 attempts, exponential backoff with jitter, only for network errors, 5xx and 429.
-3. 401/403 from a provider → `NOT_CONFIGURED` or `PROVIDER_BLOCKED`, logged, never retried.
-4. Cache key includes every query parameter that changes the result, normalised and lower-cased.
-5. Every response carries `provider`, `fetchedAt`, `stale`, and the attribution string.
-6. Provider failures are counted in `provider_status`; a status page at `/status` (About page section) reads it.
-7. Log lines: provider, route, status code, latency, cache hit, error class. Never a key, never a full body.
+- Default request timeout: 8 seconds. Caller cancellation aborts in-flight requests.
+- One retry is made for retryable network, HTTP 429 and HTTP 5xx errors, using exponential delay with jitter. HTTP 401 is treated as not configured and 403 as blocked; neither is retried.
+- JSON is parsed and provider-specific response shapes are validated before normalization. Invalid responses become visible provider errors.
+- Failed requests never silently switch to fixture data. A cached response is used only as a clearly labelled stale fallback.
+- All current caches and request-spacing state are tab-local and in memory. Durable shared caching, shared rate limiting and secret-bearing integrations require a server implementation.
+
+## Provider probe evidence
+
+Public provider success probes were run from this machine during the 2026-12-14 implementation check. The test suite separately exercises success, invalid response, timeout/retry and stale fallback behavior with deterministic fixtures. The credentialed-provider 401 probes confirm they are unavailable without keys; no credentialed success check was possible. Exact final HTTP statuses and build/test results are recorded in [TESTING.md](TESTING.md).

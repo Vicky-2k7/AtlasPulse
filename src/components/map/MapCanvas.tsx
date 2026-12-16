@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { AlertTriangle } from 'lucide-react';
+import type { EarthquakeEvent } from '@/features/data/providers';
 import type { SavedLocation } from '@/features/saved/useSavedLocations';
+import { formatDistance } from '@/features/preferences/usePreferences';
 import { readEnv } from '@/lib/env';
 
 const TILE_URL = readEnv('VITE_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
@@ -12,19 +14,23 @@ const TILE_ATTRIBUTION = readEnv(
 );
 
 /**
- * Real Leaflet map with OpenStreetMap tiles. Tiles are loaded by the browser.
- * Markers come only from user-saved places; there is no fake event overlay.
+ * Real Leaflet map with OpenStreetMap tiles. Place markers are local saved
+ * coordinates; event markers are passed from the validated USGS feed.
  */
 export function MapCanvas({
   places,
+  events = [],
   focus,
   className,
   onSelect,
+  distanceUnit = 'km',
 }: {
   places: SavedLocation[];
+  events?: readonly EarthquakeEvent[];
   focus?: { latitude: number; longitude: number } | null;
   className?: string;
   onSelect?: (place: SavedLocation) => void;
+  distanceUnit?: 'km' | 'mi';
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -96,7 +102,28 @@ export function MapCanvas({
       );
       if (onSelect) marker.on('click', () => onSelect(place));
     }
-  }, [places, onSelect]);
+    for (const event of events) {
+      const marker = L.circleMarker([event.latitude, event.longitude], {
+        radius: Math.max(5, Math.min(11, event.magnitude * 1.35)),
+        color: '#fbbf24',
+        weight: 1.5,
+        fillColor: '#f97316',
+        fillOpacity: 0.8,
+      }).addTo(layer);
+      marker.bindPopup(earthquakePopup(event, distanceUnit));
+      const element = marker.getElement();
+      element?.setAttribute('aria-label', `Magnitude ${event.magnitude.toFixed(1)} earthquake, ${event.place}`);
+      element?.setAttribute('role', 'button');
+      element?.setAttribute('tabindex', '0');
+      element?.addEventListener('keydown', (event: Event) => {
+        const keyboardEvent = event as KeyboardEvent;
+        if (keyboardEvent.key === 'Enter' || keyboardEvent.key === ' ') {
+          keyboardEvent.preventDefault();
+          marker.openPopup();
+        }
+      });
+    }
+  }, [places, events, onSelect, distanceUnit]);
 
   useEffect(() => {
     if (!focus || !mapRef.current) return;
@@ -114,6 +141,25 @@ export function MapCanvas({
       ) : null}
     </div>
   );
+}
+
+function earthquakePopup(event: EarthquakeEvent, distanceUnit: 'km' | 'mi'): HTMLElement {
+  const root = document.createElement('div');
+  const title = document.createElement('strong');
+  title.textContent = `M ${event.magnitude.toFixed(1)} · ${event.place}`;
+  root.append(title);
+
+  const detail = document.createElement('div');
+  detail.textContent = `${formatDistance(event.depthKm, distanceUnit)} deep · ${new Date(event.time).toLocaleString()}`;
+  root.append(detail);
+
+  const link = document.createElement('a');
+  link.href = event.url;
+  link.target = '_blank';
+  link.rel = 'noreferrer';
+  link.textContent = 'Open USGS event';
+  root.append(link);
+  return root;
 }
 
 function escapeHtml(value: string): string {

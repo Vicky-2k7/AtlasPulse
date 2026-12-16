@@ -20,14 +20,14 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { cn } from '@/lib/cn';
 
 const SOURCES = [
-  { name: 'Open-Meteo', role: 'Weather', state: 'Not connected' },
-  { name: 'GDELT', role: 'News', state: 'Not connected' },
-  { name: 'Frankfurter', role: 'Reference rates', state: 'Not connected' },
-  { name: 'USGS', role: 'Earthquakes', state: 'Not connected' },
-  { name: 'REST Countries', role: 'Country data', state: 'Not connected' },
-  { name: 'NASA', role: 'Space', state: 'Not connected' },
-  { name: 'OpenAQ', role: 'Air quality', state: 'Not connected' },
-  { name: 'OpenStreetMap', role: 'Maps', state: 'Phase 3' },
+  { name: 'Open-Meteo', role: 'Weather and place search', state: 'Implemented' },
+  { name: 'GDELT Context', role: 'News discovery', state: 'Implemented' },
+  { name: 'Frankfurter', role: 'Reference rates', state: 'Implemented' },
+  { name: 'USGS', role: 'Earthquakes', state: 'Implemented' },
+  { name: 'REST Countries', role: 'Country data', state: 'Server key required' },
+  { name: 'NASA APOD', role: 'Space', state: 'Implemented' },
+  { name: 'OpenAQ', role: 'Air quality', state: 'Server key required' },
+  { name: 'OpenStreetMap', role: 'Map tiles', state: 'Implemented' },
 ] as const;
 
 const PILLARS = [
@@ -59,8 +59,8 @@ export function Landing() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <div className="min-h-dvh bg-bg">
-      <header className="sticky top-0 z-30 border-b border-line bg-bg/80 backdrop-blur-md">
+    <div className="relative min-h-dvh">
+      <header className="sticky top-0 z-30 border-b border-line bg-bg/55 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6">
           <Link to="/" aria-label="AtlasPulse home" className="rounded">
             <Logo size={32} />
@@ -148,9 +148,9 @@ export function Landing() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="accent" dot>
-                  Phase 1 · Frontend foundation
+                  Local prototype · public providers wired
                 </Badge>
-                <Badge tone="neutral">No live data connected yet</Badge>
+                <Badge tone="neutral">Provider status is visible per page</Badge>
               </div>
               <h1 className="mt-5 text-[38px] leading-[1.02] font-semibold tracking-[-0.035em] text-ink sm:text-[52px] lg:text-[58px]">
                 One world.
@@ -189,7 +189,7 @@ export function Landing() {
 
             {/* Product frame: real chrome, honest empty states */}
             <div className="relative">
-              <div className="overflow-hidden rounded-xl border border-line-strong bg-elev shadow-[0_40px_120px_-60px_rgb(0_0_0_/_0.9)]">
+              <div className="ap-glass overflow-hidden rounded-xl border border-line-strong shadow-[0_40px_120px_-60px_rgb(0_0_0_/_0.9)]">
                 <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5">
                   <div className="flex items-center gap-2">
                     <span className="size-2 rounded-full bg-danger/60" aria-hidden />
@@ -204,11 +204,11 @@ export function Landing() {
                 <div className="grid grid-cols-2 gap-px bg-line">
                   {[
                     { label: 'UTC date', value: new Date().toISOString().slice(0, 10), sub: 'from your device' },
-                    { label: 'Weather', value: '—', sub: 'Open-Meteo · Phase 3' },
-                    { label: 'Earthquakes 24h', value: '—', sub: 'USGS · Phase 3' },
-                    { label: 'Reference rate', value: '—', sub: 'Frankfurter · Phase 3' },
+                    { label: 'Weather', value: '—', sub: 'Open-Meteo · choose a saved place' },
+                    { label: 'Earthquakes 24h', value: '—', sub: 'USGS · live on dashboard' },
+                    { label: 'Reference rate', value: '—', sub: 'Frankfurter · daily reference data' },
                   ].map((cell) => (
-                    <div key={cell.label} className="bg-elev p-4">
+                    <div key={cell.label} className="bg-surface-2/30 p-4">
                       <div className="text-[9.5px] tracking-[0.1em] text-dim uppercase">{cell.label}</div>
                       <div className={cn('ap-numeric mt-2 text-[20px]', cell.value === '—' ? 'text-dim' : 'text-ink')}>
                         {cell.value}
@@ -254,7 +254,7 @@ export function Landing() {
             </div>
             <div className="mt-8 grid gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-3">
               {PILLARS.map((pillar) => (
-                <div key={pillar.title} className="bg-surface p-6">
+                <div key={pillar.title} className="bg-surface-2/25 p-6">
                   <div className="flex size-9 items-center justify-center rounded-md border border-line bg-elev text-accent">
                     <pillar.icon className="size-4" aria-hidden />
                   </div>
@@ -286,7 +286,7 @@ export function Landing() {
             </div>
             <ul className="mt-8 grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
               {SOURCES.map((source) => (
-                <li key={source.name} className="bg-surface p-4">
+                <li key={source.name} className="bg-surface-2/25 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="text-[12.5px] font-medium text-ink">{source.name}</div>
@@ -298,8 +298,9 @@ export function Landing() {
               ))}
             </ul>
             <p className="mt-4 max-w-2xl text-[11px] leading-relaxed text-dim">
-              Status is real: no provider is connected in Phase 1. Integration happens provider by provider in
-              Phase 3, and each one is tested before it is marked available.
+              “Implemented” means the public-source adapter and page are wired; it does not promise current uptime.
+              Live fetch status, timestamps and failures appear on each data page. Country and air-quality providers
+              still require secure server credentials.
             </p>
           </div>
         </section>
@@ -333,9 +334,7 @@ export function Landing() {
             <div className="rounded-lg border border-line bg-surface p-5">
               <div className="flex items-center justify-between border-b border-line pb-3">
                 <span className="text-[11px] tracking-[0.1em] text-dim uppercase">Panel anatomy</span>
-                <Badge tone="warn" dot>
-                  Not connected
-                </Badge>
+                <Badge tone="neutral" dot>Example panel</Badge>
               </div>
               <div className="space-y-4 pt-4">
                 <div>
@@ -351,7 +350,7 @@ export function Landing() {
                   ))}
                 </div>
                 <div className="rounded border border-dashed border-line-strong bg-elev/60 px-3 py-2.5 text-[11px] text-dim">
-                  No fabricated values. This panel becomes live when Open-Meteo is connected in Phase 3.
+                  Live conditions appear in Weather and on the dashboard when a saved coordinate is selected.
                 </div>
                 <div className="flex items-center justify-between border-t border-line pt-3 text-[10px] text-dim">
                   <span>Open-Meteo</span>
@@ -369,11 +368,11 @@ export function Landing() {
               <div>
                 <div className="text-[10px] tracking-[0.16em] text-dim uppercase">Current build</div>
                 <h2 className="mt-2 text-[20px] font-semibold text-ink">
-                  Phase 1 is a working shell, not a prototype.
+                  Public feeds are wired; credentialed services remain explicit setup states.
                 </h2>
                 <p className="mt-2 max-w-[60ch] text-[12px] leading-relaxed text-muted">
-                  Navigation, search, theme, responsive layout and eighteen page structures are real. Data
-                  arrives in Phase 3, accounts in Phase 2, AI in Phase 4.
+                  Weather, news, reference rates, earthquakes and NASA APOD use public providers. Country data,
+                  air quality and the assistant need secure server-side credentials; accounts are not configured.
                 </p>
               </div>
               <Link to="/dashboard" className={buttonClasses('primary', 'lg', 'shrink-0')}>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Filter, Newspaper, Search, X } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -6,8 +6,11 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { Page, PageHeader } from '@/components/ui/Page';
 import { Field, Input, Select } from '@/components/ui/Field';
 import { Tabs } from '@/components/ui/Tabs';
-import { NotConnectedState } from '@/components/ui/States';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States';
 import { SourceMeta } from '@/components/ui/Provenance';
+import { getNews } from '@/features/data/providers';
+import { useProviderData } from '@/features/data/useProviderData';
+import { formatDateTime } from '@/lib/format';
 
 const TOPICS = [
   { id: 'all', label: 'All coverage' },
@@ -18,21 +21,62 @@ const TOPICS = [
   { id: 'science', label: 'Science' },
 ] as const;
 
+function formatSeenAt(value: string) {
+  const match = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(value);
+  if (!match) return value || 'Time not supplied';
+  return `${formatDateTime(new Date(`${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}:${match[6]}Z`), 'UTC')} UTC`;
+}
+
 export function News() {
   const [topic, setTopic] = useState<string>('all');
   const [query, setQuery] = useState('');
   const [submitted, setSubmitted] = useState('');
+  const [country, setCountry] = useState('');
+  const [domain, setDomain] = useState('');
+  const [submittedCountry, setSubmittedCountry] = useState('');
+  const [submittedDomain, setSubmittedDomain] = useState('');
+  const [inputError, setInputError] = useState<string | null>(null);
   const [timespan, setTimespan] = useState('24h');
+
+  const providerQuery = [
+    submitted,
+    submittedCountry ? `sourcecountry:${submittedCountry}` : '',
+    submittedDomain ? `domain:${submittedDomain}` : '',
+  ].filter(Boolean).join(' ');
+  const newsKey = `gdelt:${providerQuery}:${topic}:${timespan}`;
+  const loadNews = useCallback((signal: AbortSignal) => getNews(providerQuery, topic, timespan, signal), [providerQuery, topic, timespan]);
+  const news = useProviderData(newsKey, loadNews);
 
   const runSearch = (event: React.FormEvent) => {
     event.preventDefault();
+    const normalizedCountry = country.trim().toUpperCase();
+    const normalizedDomain = domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
+    if (normalizedCountry && !/^[A-Z]{2}$/.test(normalizedCountry)) {
+      setInputError('Country must be a two-letter ISO code, such as DE or JP.');
+      return;
+    }
+    if (normalizedDomain && !/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(normalizedDomain)) {
+      setInputError('Enter a domain such as reuters.com, without a path.');
+      return;
+    }
+    setInputError(null);
     setSubmitted(query.trim());
+    setSubmittedCountry(normalizedCountry);
+    setSubmittedDomain(normalizedDomain);
   };
 
   const clearSearch = () => {
     setQuery('');
     setSubmitted('');
+    setCountry('');
+    setDomain('');
+    setSubmittedCountry('');
+    setSubmittedDomain('');
+    setInputError(null);
   };
+
+  const searchStatus = news.status === 'ready' ? (news.stale ? 'Stale results' : 'Connected') : news.status === 'error' ? 'Source error' : 'Loading';
+  const searchTone = news.status === 'ready' ? (news.stale ? 'warn' : 'ok') : news.status === 'error' ? 'danger' : 'warn';
 
   return (
     <Page className="space-y-5">
@@ -47,47 +91,50 @@ export function News() {
         description="Search global coverage by country, topic or phrase. Headlines keep their original source link. Nothing is rewritten or invented."
         meta={
           <>
-            <Badge tone="neutral">GDELT DOC 2.0</Badge>
-            <Badge tone="warn" dot>
-              Feed not connected
+            <Badge tone="neutral">GDELT Context 2.0</Badge>
+          <Badge tone={searchTone} dot>
+            {searchStatus}
             </Badge>
-            <span className="text-[10.5px] text-dim">
-              Verified 2026-12-13: article list answered 429, context feed answered 200. Both connect in Phase 3.
-            </span>
+          <span className="text-[10.5px] text-dim">Global coverage by GDELT Context 2.0 · results retain publisher links</span>
           </>
         }
       />
 
       <Card>
         <div className="flex flex-col gap-3 border-b border-line p-3.5 lg:flex-row lg:items-end">
-          <form onSubmit={runSearch} className="flex flex-1 items-end gap-2">
-            <div className="flex-1">
-              <Field label="Search coverage" htmlFor="news-query" hint="Phrase, country or domain">
-                <div className="relative">
-                  <Input
-                    id="news-query"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder='e.g. "energy security" sourcecountry:DE'
-                    className="pr-9"
-                    autoComplete="off"
-                  />
-                  {query ? (
-                    <button
-                      type="button"
-                      onClick={clearSearch}
-                      aria-label="Clear search"
-                      className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-dim hover:text-ink"
-                    >
-                      <X className="size-3.5" aria-hidden />
-                    </button>
-                  ) : null}
-                </div>
-              </Field>
-            </div>
-            <Button type="submit" variant="primary" icon={<Search className="size-3.5" aria-hidden />}>
+          <form onSubmit={runSearch} className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(180px,1fr)_128px_minmax(150px,190px)_auto]">
+            <Field label="Search coverage" htmlFor="news-query" hint="Keyword or GDELT query">
+              <div className="relative">
+                <Input
+                  id="news-query"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder='e.g. "energy security"'
+                  className="pr-9"
+                  autoComplete="off"
+                />
+                {query ? (
+                  <button
+                    type="button"
+                    onClick={clearSearch}
+                    aria-label="Clear search"
+                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-dim hover:text-ink"
+                  >
+                    <X className="size-3.5" aria-hidden />
+                  </button>
+                ) : null}
+              </div>
+            </Field>
+            <Field label="Country" htmlFor="news-country" hint="ISO-2 code">
+              <Input id="news-country" value={country} onChange={(event) => setCountry(event.target.value)} placeholder="DE" maxLength={2} autoComplete="off" />
+            </Field>
+            <Field label="Domain" htmlFor="news-domain" hint="Publisher domain">
+              <Input id="news-domain" value={domain} onChange={(event) => setDomain(event.target.value)} placeholder="reuters.com" autoComplete="off" />
+            </Field>
+            <Button type="submit" variant="primary" icon={<Search className="size-3.5" aria-hidden />} className="sm:col-span-2 lg:col-span-1">
               Search
             </Button>
+            {inputError ? <p role="alert" className="text-[11px] text-danger sm:col-span-2 lg:col-span-4">{inputError}</p> : null}
           </form>
           <div className="flex items-end gap-2">
             <Field label="Window" htmlFor="news-window" className="w-[120px]">
@@ -98,10 +145,7 @@ export function News() {
                 <option value="30d">Last 30 days</option>
               </Select>
             </Field>
-            <span className="hidden items-center gap-1.5 text-[10.5px] text-dim lg:inline-flex lg:pb-2">
-              <Filter className="size-3.5" aria-hidden />
-              Country and domain filters need the live feed
-            </span>
+            <span className="hidden items-center gap-1.5 text-[10.5px] text-dim lg:inline-flex lg:pb-2"><Filter className="size-3.5" aria-hidden />Filters apply on search</span>
           </div>
         </div>
         <div className="px-3.5 py-2">
@@ -113,45 +157,36 @@ export function News() {
         <Card className="flex flex-col">
           <CardHeader
             title="Coverage feed"
-            subtitle={
-              submitted
-                ? `Query “${submitted}” · ${TOPICS.find((item) => item.id === topic)?.label ?? 'All coverage'} · ${timespan}`
-                : `${TOPICS.find((item) => item.id === topic)?.label ?? 'All coverage'} · last ${timespan}`
-            }
-            action={<Badge tone="neutral">Cursor: newest first</Badge>}
+            subtitle={`${providerQuery || 'world'} · ${TOPICS.find((item) => item.id === topic)?.label ?? 'All coverage'} · last ${timespan}`}
+            action={<Badge tone="neutral">{news.data?.length ?? 0} results</Badge>}
           />
-          <div className="flex-1">
-            {submitted ? (
-              <NotConnectedState
-                provider="GDELT"
-                feature={`News search for “${submitted}”`}
-                note="The query is accepted, but no news provider is connected in Phase 1. No placeholder headlines are shown in its place."
-              />
-            ) : (
-              <NotConnectedState provider="GDELT" feature="Coverage feed" />
-            )}
-
-            {/* The row shape, described in words instead of placeholder articles */}
-            <div className="border-t border-line px-4 py-3">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-[10px] tracking-[0.1em] text-dim uppercase">Each row will show</span>
-                <Badge tone="neutral">No article data</Badge>
-              </div>
-              <ul className="grid gap-1.5 text-[10.5px] text-dim sm:grid-cols-2">
-                {['Headline, linked to the publisher', 'Publisher domain', 'Seen time in UTC', 'Language and country'].map(
-                  (item) => (
-                    <li key={item} className="flex items-center gap-1.5">
-                      <span className="size-1 rounded-full bg-line-strong" aria-hidden />
-                      {item}
-                    </li>
-                  ),
-                )}
-              </ul>
-            </div>
+          <div className="min-h-64 flex-1 divide-y divide-line">
+            {news.status === 'loading' ? <LoadingState label="Searching GDELT coverage" rows={4} /> : null}
+            {news.error ? <ErrorState code={news.error.code} description={news.error.message} onRetry={news.refresh} /> : null}
+            {news.warning ? <p className="m-3 rounded-md border border-warn/30 bg-warn/10 px-3 py-2 text-[11px] text-warn">Showing cached results because the latest request failed: {news.warning}</p> : null}
+            {news.status === 'ready' && news.data?.length === 0 ? (
+              <EmptyState title="No articles matched this search" description="Try broader keywords, remove a country or domain filter, or widen the time window." />
+            ) : null}
+            {news.data?.map((article) => (
+              <article key={`${article.url}-${article.seenAt}`} className="space-y-2 px-4 py-3.5">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-dim">
+                  <span>{article.domain}</span>
+                  {article.country ? <><span aria-hidden>·</span><span>{article.country}</span></> : null}
+                  {article.language ? <><span aria-hidden>·</span><span>{article.language}</span></> : null}
+                  <time className="ml-auto" dateTime={article.seenAt ? `${article.seenAt.slice(0, 4)}-${article.seenAt.slice(4, 6)}-${article.seenAt.slice(6, 8)}T${article.seenAt.slice(9, 11)}:${article.seenAt.slice(11, 13)}:${article.seenAt.slice(13, 15)}Z` : undefined}>
+                    {formatSeenAt(article.seenAt)}
+                  </time>
+                </div>
+                <a href={article.url} target="_blank" rel="noreferrer" className="block text-[13px] font-medium leading-snug text-ink hover:text-accent-strong">
+                  {article.title}
+                </a>
+                {article.context ? <p className="text-[11.5px] leading-relaxed text-muted">{article.context}</p> : null}
+              </article>
+            ))}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5">
-            <SourceMeta provider="GDELT" fetchedAt={null} note="article body not provided by the source" />
-            <span className="text-[10.5px] text-dim">Max 250 records per request</span>
+            <SourceMeta provider="GDELT Context 2.0" fetchedAt={news.fetchedAt} stale={news.stale} note="10 min memory cache" />
+            <span className="text-[10.5px] text-dim">Discovery by GDELT Project · matching sentences only</span>
           </div>
         </Card>
 
@@ -159,21 +194,22 @@ export function News() {
           <Card>
             <CardHeader title="Ingestion rules" subtitle="How this feed will behave" />
             <ul className="space-y-2.5 p-4 text-[11.5px] leading-relaxed text-muted">
-              <li>One provider request every five seconds at most.</li>
-              <li>Results cached for ten minutes and shared between users.</li>
+              <li>Requests from this page are spaced at least five seconds apart.</li>
+              <li>Results are cached in this browser for ten minutes; old results are labelled stale.</li>
               <li>Rate limits (HTTP 429) are shown as a temporary limit, not an empty world.</li>
               <li>Every headline links to the publisher's page and shows its domain.</li>
+              <li>GDELT supplies matching sentences, not full article text.</li>
             </ul>
           </Card>
 
           <Card>
-            <CardHeader title="Filters" subtitle="Available with the live feed" action={<Badge tone="neutral">Phase 3</Badge>} />
+            <CardHeader title="Active filters" subtitle="Applied to this GDELT query" />
             <ul className="divide-y divide-line text-[11px]">
               {[
-                ['Country', 'ISO code, e.g. DE'],
-                ['Domain', 'e.g. reuters.com'],
-                ['Language', 'e.g. English'],
-                ['Time window', 'Set above, applies now'],
+                ['Topic', TOPICS.find((item) => item.id === topic)?.label ?? 'All coverage'],
+                ['Country', submittedCountry || 'Any'],
+                ['Domain', submittedDomain || 'Any'],
+                ['Window', timespan],
               ].map(([label, body]) => (
                 <li key={label} className="flex items-center justify-between gap-3 px-4 py-2.5">
                   <span className="text-muted">{label}</span>
@@ -182,8 +218,7 @@ export function News() {
               ))}
             </ul>
             <div className="border-t border-line px-4 py-2.5 text-[10.5px] leading-relaxed text-dim">
-              Search, topic and window apply to the query now. Country and domain inputs appear once GDELT answers, so
-              no empty field pretends to filter anything.
+              Search and topic changes run a new provider query. Country uses a two-letter ISO code; domain accepts a host name.
             </div>
           </Card>
         </aside>

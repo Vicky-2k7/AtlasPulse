@@ -17,15 +17,19 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <header className={cn('flex flex-col gap-4 border-b border-line pb-5', className)}>
+    <header className={cn('relative flex flex-col gap-4 border-b border-line pb-5', className)}>
+      <span
+        className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-accent/60 via-line-strong to-transparent"
+        aria-hidden
+      />
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           {eyebrow ? (
-            <div className="mb-2 flex items-center gap-2 text-[10.5px] font-medium tracking-[0.16em] text-dim uppercase">
+            <div className="mb-2.5 flex items-center gap-2 text-[10px] font-semibold tracking-[0.2em] text-accent-strong/90 uppercase">
               {eyebrow}
             </div>
           ) : null}
-          <h1 className="text-[22px] leading-tight font-semibold text-ink sm:text-[26px]">{title}</h1>
+          <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.03em] text-ink sm:text-[30px]">{title}</h1>
           {description ? (
             <p className="mt-1.5 max-w-3xl text-[12.5px] leading-relaxed text-muted">{description}</p>
           ) : null}

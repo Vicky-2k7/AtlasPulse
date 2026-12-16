@@ -1,6 +1,6 @@
 # Interaction audit
 
-Date: 2026-12-13 · Scope: Phase 1 frontend · Build: v0.3.0
+Date: 2026-12-14 · Scope: all prototype routes and provider interactions · Build: v0.3.0
 
 Rule used for every element: it either performs its real action, or it is shown as a labelled
 unavailable state. No control accepts a click and does nothing. No control simulates success.
@@ -17,7 +17,7 @@ Status key: **Works** = real local behaviour · **Unavailable** = visibly labell
 | Breadcrumb links | Route change | Works |
 | Theme toggle | Switches theme, persists, applies to maps and charts | Works |
 | Search field (header) | Opens palette on click | Works |
-| Search palette (`⌘K`, `Ctrl+K`, `/`) | Debounced search of pages and saved places, arrows, Enter, Escape, recent searches | Works |
+| Search palette (`⌘K`, `Ctrl+K`, `/`) | Debounced search of local pages and saved places, arrows, Enter, Escape, recent searches; no external-source search is claimed | Works |
 | Profile button in header | Opens `/profile` | Works |
 | Mobile menu button | Opens drawer, focus trap, Escape closes | Works |
 | Footer links | Route change | Works |
@@ -48,28 +48,28 @@ Status key: **Works** = real local behaviour · **Unavailable** = visibly labell
 | Move up / down | Reorders widgets, stored | Works |
 | Reset | Restores the default layout | Works |
 | Widget "Open" links | Open the route for that widget | Works |
-| Provider status list | Read-only rows | Unavailable |
+| Provider status list | Reports live, loading, stale, unavailable and not-yet-fetched provider states | Works |
 
 ## News
 
 | Element | Behaviour | Status |
 | --- | --- | --- |
-| Search field + Search | Stores the query and shows the named not-connected state with the query | Works |
-| Clear query (×) | Clears the query and the result state | Works |
-| Topic tabs | Change the query label and result state | Works |
-| Window select | Changes the window and the subtitle | Works |
-| "More filters" | Dead disabled button | Removed |
-| Country / domain inputs | Dead disabled inputs | Removed; described in the Filters panel |
-| Filters panel | Lists the filters that arrive with the feed | Unavailable |
+| Search field + Search | Queries GDELT Context using the submitted phrase and provider filters | Works |
+| Clear search (×) / Clear search | Clears query and country/domain filters | Works |
+| Topic tabs | Submit a topic-specific GDELT query | Works |
+| Window select | Changes the actual requested time window | Works |
+| Country input | Validates a two-letter ISO code and filters provider query | Works |
+| Domain input | Validates a host name and filters provider query | Works |
+| Active filters / source notes | Shows applied filter values, attribution, freshness and rate-limit guidance | Works |
 
 ## Weather
 
 | Element | Behaviour | Status |
 | --- | --- | --- |
-| Location selector | Changes the selected place for the explorer | Works |
+| Location selector | Changes the selected place and requests its forecast when coordinates exist | Works |
 | Add location | Opens the shared add dialog | Works |
 | Manage | Opens `/saved` | Works |
-| °C / °F segmented control | Changes units, stored | Works |
+| °C / °F segmented control | Converts current, hourly and daily values; preference is stored | Works |
 | Edit location (no-coordinate state) | Opens the dialog with the place loaded | Works |
 | Air-quality link | Opens `/air` | Works |
 | Dead inline "Use coordinates" form | Duplicate of the dialog | Removed |
@@ -91,20 +91,22 @@ Status key: **Works** = real local behaviour · **Unavailable** = visibly labell
 
 | Element | Behaviour | Status |
 | --- | --- | --- |
-| Amount field | Validates number, range and empty input | Works |
-| From / To selects | Change the pair | Works |
-| Swap | Swaps the pair | Works |
-| Convert | Validates, then shows the named not-connected result with the pair | Works |
-| Reference table | Read-only not-connected state | Unavailable |
+| Amount field | Rejects malformed, negative and oversized values | Works |
+| From / To selects | Change the rate, history and table pair | Works |
+| Swap | Swaps the pair without claiming a converted result | Works |
+| Convert | Uses a current Frankfurter v2 reference rate when available | Works |
+| Rate detail / contributor disclosure | Shows provider date, blended-source contributors and attribution | Works |
+| Rate series and currency table | Render fetched daily rate history and major-pair data | Works |
 
 ## Earthquakes
 
 | Element | Behaviour | Status |
 | --- | --- | --- |
-| Window, minimum magnitude, place | Update the query and the table subtitle immediately | Works |
-| Apply | Dead disabled button | Removed |
-| Reset (new) | Restores the default filters | Works |
-| Event table | Empty state names USGS | Unavailable |
+| Window and minimum magnitude | Change the USGS request parameters | Works |
+| Place filter and sort | Filter and sort the returned USGS events | Works |
+| Reset | Restores window, minimum magnitude, place and sort defaults | Works |
+| Event table, statistics, chart | Render the normalized USGS response | Works |
+| Event links | Open the original USGS event record | Works |
 
 ## World map
 
@@ -112,39 +114,38 @@ Status key: **Works** = real local behaviour · **Unavailable** = visibly labell
 | --- | --- | --- |
 | Zoom controls | Leaflet zoom | Works |
 | Add a place | Shared add dialog; the marker appears at the coordinates | Works |
-| Place row | Selects and flies to the point | Works |
-| Default (new) | Sets the default place | Works |
-| Remove | Deletes the place, marker disappears | Works |
+| Place row | Selects and flies to a saved coordinate | Works |
+| Default | Sets the default place | Works |
+| Remove | Deletes the place and marker | Works |
 | Place without coordinates | Row disabled with a reason | Unavailable |
-| Overlay switches | Dead, disabled | Removed; replaced by a labelled list |
+| Earthquake marker switch | Fetches/toggles recent USGS events on the map | Works |
+| Base map | OpenStreetMap raster tiles with visible attribution | Works |
 | Tile attribution | Live link to OpenStreetMap | Works |
 
 ## Countries
 
 | Element | Behaviour | Status |
 | --- | --- | --- |
-| Search countries | Filters the local snapshot (empty in Phase 1) | Works |
-| Region select | Filters the snapshot | Works |
-| Compare | Dead disabled button | Removed |
-| Reset (new) | Clears search and region | Works |
-| Comparison selects and button | Dead, disabled | Removed; replaced by a Phase 3 panel |
+| Country search and comparison | Not offered without a secure REST Countries v5 integration | Unavailable; no dead controls |
+| Provider/setup note | Explains the required server key and current absence of data | Works |
 
 ## Space
 
 | Element | Behaviour | Status |
 | --- | --- | --- |
-| Date field | Changes the requested date and the label | Works |
-| Load date | Applies the date and shows the not-connected state | Works |
-| Open on NASA | Dead disabled button | Removed; replaced by a note |
+| Picture date | Validates the supported APOD date range | Works |
+| Load date | Requests the selected NASA APOD record | Works |
+| Retry | Repeats a failed NASA request | Works |
+| Official entry / media links | Open NASA's source page or linked original media | Works |
 
 ## AI assistant
 
 | Element | Behaviour | Status |
 | --- | --- | --- |
-| Composer | Validates non-empty input | Works |
-| Send | Replies with the explicit "no model configured" message; no fake answer | Works |
+| Composer | Accepts a session-local question and supports Enter / Shift+Enter | Works |
+| Send | Records the prompt in page memory and explains no model call was made | Works |
 | Suggestion chips | Fill the composer | Works |
-| Model cards | Descriptive only | Unavailable |
+| Model and context cards | Describe setup state; no provider is called | Unavailable |
 
 ## Profile
 
@@ -176,7 +177,7 @@ Status key: **Works** = real local behaviour · **Unavailable** = visibly labell
 | --- | --- | --- |
 | Theme radio group | Changes and persists the theme | Works |
 | Temperature / wind units | Change and persist | Works |
-| Reduce motion, compact tables, build badges | Change and persist | Works |
+| Reduce motion, compact tables, phase labels, temperature/distance units | Change and persist | Works |
 | Reset local data | Confirmation, then clears every AtlasPulse key | Works |
 | State gallery link | Opens `/dev/states` | Works |
 
@@ -199,3 +200,19 @@ The header band seen across screenshots was a capture artifact, not a layout bug
 - Sidebar is fixed at `lg` and above; the main column starts at 248 px with no overlap.
 - Sticky header uses `position: sticky` inside the main column only; cards scroll under it, as intended.
 - Mobile: drawer is a modal dialog with its own scroll; Escape closes it; no content is covered after it closes.
+
+## Current data and verification status
+
+| Area | Result | Evidence / limitation |
+| --- | --- | --- |
+| Navigation | Pass | Direct route and sidebar checks cover every current route; 404, legal and gallery routes included. |
+| Search | Pass / limited | Local command search, Open-Meteo place search and GDELT search are functional. Country search is not offered until REST Countries v5 has a server key. |
+| Filters | Pass / limited | GDELT topic/time/country/domain and USGS time/magnitude/place/sort controls affect requests or results. Country database filters are unavailable with the unconfigured provider. |
+| Forms | Pass | Location validation and persistence, currency validation, news filter validation, settings, and NASA date selection are exercised. |
+| API integrations | Pass / limited | Public-source adapters have fixture success/error/retry/stale tests and separate live availability probes. Credentialed REST Countries/OpenAQ success cannot be tested without keys. |
+| Charts | Pass | Weather, currency-history and earthquake charts render from provider-shaped results. |
+| Maps | Pass / limited | Saved markers and the USGS earthquake layer are interactive; map tile availability depends on OpenStreetMap's public service. |
+| Responsive UI | Pass for overflow | Every audited route is checked at 375, 768, 1024 and 1440 CSS pixels for horizontal overflow. This is not a complete assistive-technology review. |
+| Privacy/security boundary | Pass for current prototype | No server credentials are present in browser code; no model request is made; saved preferences are device-local. |
+
+Controls requiring an unconfigured provider are shown as setup information without active search or submit controls. The State Gallery contains static examples; those specimen buttons are labelled and are not product actions.

@@ -1,63 +1,31 @@
 # Environment Variables
 
-Two groups: **public** (compiled into the browser bundle, prefix `VITE_`, never secret) and **server** (Worker secrets or bindings, never sent to the browser).
+Updated 2026-12-14. This repository currently builds a browser-only Vite application; it has no Worker/API server. Only map-tile overrides are read by the current source code.
 
-## Server secrets (Sites → Secrets)
+## Variables used by this application
 
-| Name | Required | Used by | Notes |
-| --- | --- | --- | --- |
-| `RESTCOUNTRIES_API_KEY` | Yes, for country data | `/api/countries` | Free key, 1,000 requests/month. One daily snapshot |
-| `OPENAQ_API_KEY` | Yes, for air quality | `/api/air` | Free account. Sent as `X-API-Key` |
-| `NASA_API_KEY` | No | `/api/space` | Only for `api.nasa.gov` endpoints. APOD uses the keyless WordPress feed |
-| `OPENAI_API_KEY` | No | `/api/ai` | Freebuff OpenAI-compatible key. If absent, AI is off |
-| `GEMINI_API_KEY` | No | `/api/ai` | Only if `AI_PROVIDER=gemini` |
-| `OPENAI_COMPATIBLE_API_KEY` | No | `/api/ai` | For a plain OpenAI key if used instead of Freebuff |
-| `NOMINATIM_CONTACT_EMAIL` | No | `/api/geo` | Builds the required `User-Agent` contact string |
+| Name | Required | Visibility | Default | Purpose |
+| --- | --- | --- | --- | --- |
+| `VITE_TILE_URL` | No | Public/browser | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | Raster tile template used by Leaflet |
+| `VITE_TILE_ATTRIBUTION` | No | Public/browser | OpenStreetMap attribution link | Attribution HTML rendered in the map |
 
-## Server configuration (vars, not secrets)
+Set optional public overrides in `.env.local` in the project root, then restart Vite. Tile attribution must comply with the selected tile provider's terms. Values prefixed with `VITE_` are compiled into browser code and must be treated as public.
 
-| Name | Default | Notes |
+## Credentials and server variables not used yet
+
+The following names describe future integrations only. There are no routes in this project that read them, and adding them to `.env` will not enable these features. Implement a secure server runtime first, then place actual secrets in that platform's secret store.
+
+| Planned secret | Intended use | Current status |
 | --- | --- | --- |
-| `APP_ORIGIN` | — | Exact origin for CSRF and CORS checks. Must match the deployed origin |
-| `AI_PROVIDER` | `freebuff` | `freebuff` \| `gemini` \| `openai` \| `off` |
-| `AI_MODEL` | provider default | Model id string |
-| `AI_DAILY_USER_LIMIT` | `30` | AI requests per user per day |
-| `AI_DAILY_GLOBAL_LIMIT` | `500` | All users, per day |
-| `FEATURE_NEWS` | `on` | `off` hides the news widgets |
-| `FEATURE_AIR` | `on` | Needs `OPENAQ_API_KEY` to be useful |
-| `FEATURE_AI` | `on` | `off` disables AI routes |
-| `CACHE_DEBUG` | `off` | Adds cache headers for development only |
+| `RESTCOUNTRIES_API_KEY` | Authorization for REST Countries v5 | No server route; country search is unavailable |
+| `OPENAQ_API_KEY` | `X-API-Key` for OpenAQ v3 | No server route; air measurements are unavailable |
+| `OPENAI_API_KEY` or provider-specific model key | Server-side grounded assistant | No model route; no prompt is sent to a model |
+| `NOMINATIM_CONTACT_EMAIL` | Contact metadata if Nominatim is selected in a future geocoder | Nominatim is not used; place search currently uses Open-Meteo |
 
-## Bindings
+Do not place any API key in `VITE_*`, the frontend source, local browser storage or chat. The configured public providers (Open-Meteo, Frankfurter, GDELT, USGS and NASA APOD) currently use unauthenticated endpoints.
 
-| Binding | Type | Purpose |
-| --- | --- | --- |
-| `DB` | D1 | All persistent data |
-| `ASSETS` | Static assets | SPA |
-| `FILES` | R2 | Optional. Not used in v1 |
+## Local file guidance
 
-## Public build variables (`VITE_`)
-
-| Name | Default | Notes |
-| --- | --- | --- |
-| `VITE_APP_NAME` | `AtlasPulse` | Brand text |
-| `VITE_APP_ORIGIN` | — | For canonical links and share URLs |
-| `VITE_TILE_URL` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | Swappable map provider |
-| `VITE_TILE_ATTRIBUTION` | OSM attribution | Must stay visible |
-| `VITE_API_BASE` | `/api` | Same origin in production |
-
-Rules:
-- Anything starting with `VITE_` is public. Never put a key there.
-- Local values go in `.dev.vars` (server) and `.env.local` (public). Both are git-ignored.
-- Do not print secret values in logs, tests or chat.
-- 25 secrets maximum across both environments.
-
-## Failure behaviour when a variable is missing
-
-| Missing | Behaviour |
-| --- | --- |
-| `RESTCOUNTRIES_API_KEY` | Country pages use the last D1 snapshot; a banner says "country data is not refreshing" |
-| `OPENAQ_API_KEY` | Air card shows "not configured" with a link to the source; no fake numbers |
-| `NASA_API_KEY` | No effect; APOD still works from the keyless feed |
-| AI keys | AI pages show a setup card; everything else works |
-| `APP_ORIGIN` | Server refuses writes in production (fail closed) |
+- `.env.local` is for the two public map settings only and is git-ignored.
+- `.dev.vars`, `APP_ORIGIN`, D1/R2 bindings, model settings and deployment secrets are not used by this Vite project.
+- No credential is required to run the current prototype.

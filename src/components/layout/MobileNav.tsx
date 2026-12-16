@@ -30,7 +30,7 @@ export function MobileNav({ open, onClose }: { open: boolean; onClose: () => voi
         role="dialog"
         aria-modal="true"
         aria-label="Navigation menu"
-        className="relative flex h-full w-[86%] max-w-[320px] flex-col border-r border-line bg-elev ap-rise"
+        className="relative flex h-full w-[86%] max-w-[320px] flex-col border-r border-line bg-elev/95 backdrop-blur-xl ap-rise"
       >
         <div className="flex h-14 items-center justify-between border-b border-line px-4">
           <Logo />

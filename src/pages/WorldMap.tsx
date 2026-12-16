@@ -1,20 +1,40 @@
 import { useCallback, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Layers, Map as MapIcon, MapPin, Plus, Star } from 'lucide-react';
 import { MapCanvas } from '@/components/map/MapCanvas';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardFooter, CardHeader } from '@/components/ui/Card';
 import { Page, PageHeader } from '@/components/ui/Page';
-import { EmptyState } from '@/components/ui/States';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States';
+import { SourceMeta } from '@/components/ui/Provenance';
+import { Switch } from '@/components/ui/Switch';
+import { getEarthquakes, type EarthquakeEvent } from '@/features/data/providers';
+import { useProviderData } from '@/features/data/useProviderData';
 import { LocationDialog } from '@/features/locations/LocationDialog';
 import { hasCoordinates, useSavedLocations, type SavedLocation } from '@/features/saved/useSavedLocations';
-import { coordsLabel, formatDateTime } from '@/lib/format';
+import { coordsLabel } from '@/lib/format';
+import { usePreferences } from '@/features/preferences/usePreferences';
+
+const EMPTY_EVENTS: readonly EarthquakeEvent[] = [];
 
 export function WorldMap() {
+  const { preferences } = usePreferences();
   const { locations, add, update, remove, select, selectedId, defaultId, setDefault } = useSavedLocations();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [focus, setFocus] = useState<{ latitude: number; longitude: number } | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<SavedLocation | null>(null);
+  const showEarthquakes = searchParams.get('layer') === 'earthquakes';
+  const loadEarthquakes = useCallback((signal: AbortSignal) => getEarthquakes('24h', 4.5, signal), []);
+  const quakes = useProviderData(showEarthquakes ? 'usgs:map:24h:4.5' : null, loadEarthquakes);
+
+  const setEarthquakeLayer = (enabled: boolean) => {
+    const next = new URLSearchParams(searchParams);
+    if (enabled) next.set('layer', 'earthquakes');
+    else next.delete('layer');
+    setSearchParams(next, { replace: true });
+  };
 
   const onSelect = useCallback(
     (place: SavedLocation) => {
@@ -39,7 +59,7 @@ export function WorldMap() {
           </>
         }
         title="World map"
-        description="An interactive base map with your tracked places. Earthquake and event overlays arrive with their providers in Phase 3."
+        description="Explore your saved places alongside recent USGS earthquakes. Place markers are stored on this device; seismic events link to their original records."
         actions={
           <Button variant="primary" icon={<Plus className="size-3.5" aria-hidden />} onClick={openAdd}>
             Add a place
@@ -62,16 +82,17 @@ export function WorldMap() {
         <Card className="relative overflow-hidden">
           <MapCanvas
             places={locations}
+            events={showEarthquakes ? quakes.data ?? EMPTY_EVENTS : EMPTY_EVENTS}
             focus={focus}
             onSelect={onSelect}
+            distanceUnit={preferences.distanceUnit}
             className="relative h-[480px] w-full lg:h-[620px]"
           />
           <div className="pointer-events-none absolute top-3 right-3 z-[500] flex flex-col items-end gap-2">
-            <div className="pointer-events-auto flex items-center gap-2 rounded-md border border-line bg-elev/95 px-2.5 py-1.5 shadow-panel backdrop-blur">
+            <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2 rounded-md border border-line bg-elev/95 px-2.5 py-1.5 shadow-panel backdrop-blur">
               <Layers className="size-3.5 text-accent" aria-hidden />
-              <span className="text-[10.5px] text-muted">
-                Markers: {locations.filter((place) => hasCoordinates(place)).length}
-              </span>
+              <span className="text-[10.5px] text-muted">Places: {locations.filter((place) => hasCoordinates(place)).length}</span>
+              {showEarthquakes ? <span className="text-[10.5px] text-warn">Earthquakes: {quakes.data?.length ?? 0}</span> : null}
             </div>
           </div>
         </Card>
@@ -151,35 +172,34 @@ export function WorldMap() {
           </Card>
 
           <Card>
-            <CardHeader title="Overlays" subtitle="Arrive with their providers" />
-            <ul className="divide-y divide-line">
-              {[
-                ['Earthquake markers', 'USGS events, coloured by magnitude'],
-                ['Weather points', 'Current conditions on saved places'],
-                ['Air-quality stations', 'OpenAQ stations in the view'],
-              ].map(([title, body]) => (
-                <li key={title} className="flex items-start justify-between gap-3 px-4 py-3">
-                  <div className="min-w-0">
-                    <div className="text-[12px] font-medium text-ink">{title}</div>
-                    <div className="mt-0.5 text-[10.5px] leading-relaxed text-dim">{body}</div>
-                  </div>
-                  <Badge tone="neutral">Phase 3</Badge>
-                </li>
-              ))}
-            </ul>
+            <CardHeader title="Earthquake layer" subtitle="USGS · past 24 hours · magnitude 4.5+" />
+            <div className="space-y-3 p-4">
+              <Switch
+                checked={showEarthquakes}
+                onChange={setEarthquakeLayer}
+                label="Show earthquake markers"
+                description="Loads the current USGS event catalogue when enabled."
+              />
+              {!showEarthquakes ? <p className="text-[10.5px] leading-relaxed text-dim">Turn on the layer to request real USGS events. The selection is reflected in the map URL.</p> : null}
+              {showEarthquakes && quakes.status === 'loading' ? <LoadingState label="Loading USGS map events" rows={2} /> : null}
+              {showEarthquakes && quakes.error ? <ErrorState code={quakes.error.code} description={quakes.error.message} onRetry={quakes.refresh} /> : null}
+              {showEarthquakes && quakes.status === 'ready' && quakes.data?.length === 0 ? <EmptyState title="No matching earthquakes" description="USGS returned no magnitude 4.5 or greater events in the past 24 hours." /> : null}
+              {showEarthquakes && quakes.warning ? <p className="rounded border border-warn/30 bg-warn/10 px-3 py-2 text-[10.5px] text-warn">Using cached events: {quakes.warning}</p> : null}
+              {showEarthquakes && quakes.data?.length ? <p className="text-[10.5px] text-muted">{quakes.data.length} USGS events shown. Marker size reflects magnitude.</p> : null}
+            </div>
             <CardFooter>
-              <span className="text-[10.5px] text-dim">No fake event layers are drawn.</span>
+              <SourceMeta provider="USGS FDSN event API" fetchedAt={showEarthquakes ? quakes.fetchedAt : null} stale={quakes.stale} showIcon={false} note={showEarthquakes ? '5 min memory cache' : 'Layer off'} />
+              <span className="text-[10px] text-dim">Amber markers · teal markers are saved places</span>
             </CardFooter>
           </Card>
 
           <Card>
-            <CardHeader title="Geocoding" subtitle="Nominatim, subject to policy" />
+            <CardHeader title="Place search" subtitle="Open-Meteo geocoding" />
             <p className="px-4 pt-3 text-[11px] leading-relaxed text-muted">
-              Place-name search is limited to one request per second, cached for 24 hours. In Phase 1 you enter
-              coordinates directly.
+              Search a city when adding a saved place to fill its coordinates. Requests are explicit and cached for 24 hours.
             </p>
             <div className="px-4 pt-2 pb-3 text-[10.5px] text-dim">
-              Last map interaction: {formatDateTime(new Date())} (device time)
+              Coordinate search is independent of the OpenStreetMap tile service.
             </div>
           </Card>
         </aside>

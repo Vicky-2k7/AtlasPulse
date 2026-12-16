@@ -51,7 +51,7 @@ export function SavedLocations() {
           </>
         }
         title="Saved locations"
-        description="The places you track. Coordinates drive the weather, air-quality and map pages. Stored in this browser until accounts arrive."
+        description="The places you track. Coordinates drive weather and map views. Places are stored in this browser; air-quality data needs a separate provider setup."
         actions={
           <>
             <Link to="/map" className={buttonClasses('secondary', 'md')}>
@@ -227,8 +227,8 @@ export function SavedLocations() {
             <ul className="divide-y divide-line text-[11px] leading-relaxed">
               {[
                 ['Saved place', 'Works now, on this device. No key.'],
-                ['City lookup', 'Not integrated yet. Enter coordinates by hand.'],
-                ['Live readings', 'Needs the weather and OpenAQ keys on the server.'],
+                ['City lookup', 'Open-Meteo place search fills coordinates after you choose a result.'],
+                ['Live readings', 'Weather uses public Open-Meteo data. Air quality needs an OpenAQ server key.'],
               ].map(([title, body]) => (
                 <li key={title} className="px-4 py-3">
                   <div className="text-[11.5px] font-medium text-ink">{title}</div>

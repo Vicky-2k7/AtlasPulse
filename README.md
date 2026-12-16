@@ -1,20 +1,21 @@
 # AtlasPulse
 
-A global intelligence dashboard that combines verified public data from trusted providers in one interface.
+AtlasPulse is a global intelligence and discovery prototype. Five public sources power the weather, place lookup, exchange-rate, news, earthquake and astronomy views. Each provider result is validated, cached in memory for a bounded time, attributed, and marked stale if an expired response is shown after a source failure.
 
-> **Status: Phase 1 complete and awaiting approval. Phase 2 (backend, accounts, database) has not started.**
-> The frontend runs with no live provider data. Every data panel says so, and no sample values are shown.
-> See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) and the [Phase 1 report](docs/PHASE_1_REPORT.md).
+**Current stage:** frontend product prototype with live public data. There is no API server, database, sign-in or persistent provider cache. REST Countries v5, OpenAQ and the AI assistant remain unavailable until secure server routes and credentials are configured.
 
-## What works now
+## What is implemented
 
-- All 18 routes with page-specific layouts, plus legal pages, a state gallery and a 404.
-- Dark and light themes, responsive from 375 px to wide desktop, keyboard navigation.
-- Global search over pages and saved places (⌘K, Ctrl+K or `/`).
-- Location management: add, edit, select, set default, delete, remove all. Saved in this browser and shared by the dashboard, weather, air-quality and map pages.
-- Personal dashboard: hide, show, reorder and reset widgets.
-- Map with real OpenStreetMap tiles and markers for your saved places.
-- Honest states everywhere: loading, ready, empty, error and not connected. No invented numbers.
+- 20 routed destinations, including the landing page, dashboard and personal dashboard, legal pages, state gallery and not-found page.
+- Open-Meteo weather forecasts and explicit place search; Celsius/Fahrenheit preference.
+- Frankfurter daily reference rates, conversion, major-pair table and a 30-day series.
+- GDELT Context news search with topic, time-window, country and domain filters.
+- USGS earthquake filters, sorting, statistics, charts and a map layer.
+- NASA APOD date lookup with credited media and the official entry link.
+- OpenStreetMap map tiles, attribution and saved-place markers.
+- Local saved-place management, dashboard layout, theme, units and search history.
+- Loading, empty, error, retry, source and freshness states; no fabricated live values.
+- Responsive layouts, keyboard navigation and a reduced-animation preference.
 
 ## Run it
 
@@ -23,65 +24,44 @@ npm install
 npm run dev        # http://127.0.0.1:5173
 npm run typecheck  # tsc -b
 npm run lint       # eslint .
-npm run test       # vitest run
+npm test           # vitest run
 npm run build      # production build in dist/
-npm run preview    # serve dist/
 ```
 
-Browser checks need the dev server on `127.0.0.1:5173`:
+With the Vite server running at `127.0.0.1:5173`, run the browser interaction suite:
 
 ```bash
-node scripts/verify-ui.mjs   # 120 interaction, route and responsive checks
-node scripts/capture.mjs     # screenshots into docs/screenshots/
+node scripts/verify-ui.mjs
 ```
 
-Set `BASE_URL` to test another origin.
+Set `BASE_URL` to test another origin. The suite uses provider fixtures for deterministic interactions; separate HTTP probes are recorded in [API_INTEGRATIONS.md](API_INTEGRATIONS.md).
 
-## Screenshots
+## Architecture and data
 
-- [Landing](docs/screenshots/01-landing.png) · [Dashboard](docs/screenshots/02-dashboard.png) · [Personal dashboard](docs/screenshots/03-my-dashboard.png)
-- [Air quality with a location](docs/screenshots/10-air.png) · [Air quality empty](docs/screenshots/28-air-empty.png) · [Add location dialog](docs/screenshots/26-location-dialog.png)
-- [Saved locations](docs/screenshots/27-saved-management.png) · [World map](docs/screenshots/08-map.png)
-- [Mobile air quality](docs/screenshots/29-mobile-air.png) · [Mobile menu](docs/screenshots/23-mobile-menu.png) · [Light theme](docs/screenshots/21-dashboard-light.png)
+The project uses React 19, TypeScript 6, Vite 8, Tailwind CSS 4, React Router 7 and Leaflet. Provider clients live in `src/features/data/`; the UI calls public APIs directly from the browser. The provider cache is bounded to 100 in-memory entries and is cleared on a full application restart. It is not a durable cache.
 
-All 30 are in [docs/screenshots](docs/screenshots).
-
-## Stack
-
-React 19 · TypeScript 6 (strict) · Vite 8 · Tailwind CSS 4 · React Router 7 · Lucide · Leaflet 1.9 with OpenStreetMap tiles · Inter and JetBrains Mono (bundled).
-
-No backend, database, authentication or provider calls exist in this phase.
-
-## Structure
-
-```
-src/
-  components/    ui primitives, layout shell, map, brand, dashboard widget
-  features/      locations, saved places, search, preferences, dashboard layout
-  pages/         18 routes + legal pages, 404, state gallery
-  lib/           formatting, storage, env, class names
-  theme/         theme provider
-scripts/         Playwright UX checks and screenshot capture
-docs/            screenshots, QA records, Phase 1 report
-```
+The map tile service is configurable with the public `VITE_TILE_URL` and `VITE_TILE_ATTRIBUTION` variables. These settings are documented in [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md). Never put provider credentials in a `VITE_` variable.
 
 ## Documents
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — system design and decisions
-- [API_INTEGRATIONS.md](API_INTEGRATIONS.md) — every provider, live test result, limits
-- [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) — planned tables, indexes, retention
-- [SECURITY.md](SECURITY.md) — threat model and controls
-- [TESTING.md](TESTING.md) — test levels, commands and current results
-- [DEPLOYMENT.md](DEPLOYMENT.md) — environments, secrets, domain
-- [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md) — every variable
-- [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) — phase checklist
-- [CHANGELOG.md](CHANGELOG.md) — changes
-- [docs/qa/interaction-audit.md](docs/qa/interaction-audit.md) — every interactive element and its status
+- [Product audit and implementation plan](docs/qa/product-audit.md)
+- [Interaction audit](docs/qa/interaction-audit.md)
+- [Implementation status](IMPLEMENTATION_STATUS.md)
+- [Changelog](CHANGELOG.md)
+- [Testing evidence and limitations](TESTING.md)
+- [API integrations, provider behavior and terms](API_INTEGRATIONS.md)
+- [Environment variables and future server secrets](ENVIRONMENT_VARIABLES.md)
+- [Known limitations](KNOWN_LIMITATIONS.md)
+- [Architecture](ARCHITECTURE.md)
+- [Security notes](SECURITY.md)
 
 ## Known limitations
 
-- No accounts, server storage or sync. Locations, theme and layout live in this browser.
-- No provider data. Weather, news, rates, quakes, air quality, countries and space show named not-connected states.
-- City names are stored as text and are not geocoded. Coordinates are entered by hand.
-- The AI page cannot answer because no model is configured.
-- The name is not cleared for trademark use, and `atlaspulse.app` belongs to a third party.
+- Country search, OpenAQ air measurements and AI answers are not connected. Their pages explain the missing secure server integration and credentials.
+- Public provider calls run in the browser. There is no server-side proxy, account service, database, durable cache or cross-device sync.
+- Open-Meteo's free tier is non-commercial. Commercial usage, attribution and every provider's current terms need review before release.
+- Saved places are geocoded only when the user explicitly searches; no automatic or background location tracking occurs.
+- Provider availability, public quotas and licensing can change; inspect the current provider terms before deployment.
+- The product name and domain have not been cleared for trademark use.
+
+See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for the release checklist and provider-specific setup requirements.

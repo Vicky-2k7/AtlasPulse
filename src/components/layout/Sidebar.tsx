@@ -6,7 +6,7 @@ import { cn } from '@/lib/cn';
 export function Sidebar() {
   return (
     <aside
-      className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-line bg-elev lg:flex"
+      className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-line bg-elev/70 backdrop-blur-xl lg:flex"
       aria-label="Main navigation"
     >
       <div className="flex h-14 items-center border-b border-line px-4">
@@ -30,8 +30,8 @@ export function Sidebar() {
                       cn(
                         'group relative flex items-center gap-2.5 rounded-md px-2 py-[7px] text-[12.5px] transition-colors',
                         isActive
-                          ? 'bg-surface-2 text-ink'
-                          : 'text-muted hover:bg-surface-2/60 hover:text-ink',
+                          ? 'border border-accent/20 bg-accent-soft text-ink'
+                          : 'border border-transparent text-muted hover:bg-surface-2/50 hover:text-ink',
                       )
                     }
                   >
@@ -40,7 +40,7 @@ export function Sidebar() {
                         <span
                           className={cn(
                             'absolute top-1.5 bottom-1.5 -left-2.5 w-[2px] rounded-r',
-                            isActive ? 'bg-accent' : 'bg-transparent',
+                            isActive ? 'bg-accent shadow-[0_0_10px_var(--ap-accent)]' : 'bg-transparent',
                           )}
                           aria-hidden
                         />
@@ -65,16 +65,16 @@ export function Sidebar() {
       </nav>
 
       <div className="border-t border-line p-3">
-        <div className="rounded-md border border-line bg-surface p-3">
+        <div className="ap-glass rounded-md border border-line p-3">
           <div className="flex items-center justify-between text-[10px] tracking-[0.08em] text-dim uppercase">
             <span>Build stage</span>
-            <span className="ap-numeric text-accent">1 / 7</span>
+            <span className="ap-numeric text-accent">5 feeds</span>
           </div>
           <p className="mt-1.5 text-[11.5px] leading-snug text-muted">
-            Frontend foundation. Sources connect in Phase 3.
+            Public feeds are wired. Country data, air quality and the assistant need server setup.
           </p>
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-2">
-            <div className="h-full w-[14%] rounded-full bg-accent" />
+            <div className="h-full w-[58%] rounded-full bg-accent" />
           </div>
         </div>
       </div>

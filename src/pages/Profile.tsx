@@ -24,7 +24,7 @@ export function Profile() {
           </>
         }
         title="Profile"
-        description="Your identity, session and stored data. Accounts arrive in Phase 2; this page shows the shape they will fill."
+        description="Your local profile and stored data. AtlasPulse has no account or sign-in service in this build."
         meta={
           <>
             <Badge tone="warn" dot>
@@ -46,13 +46,12 @@ export function Profile() {
               <div className="min-w-0 flex-1">
                 <div className="text-[14px] font-medium text-ink">No account connected</div>
                 <p className="mt-1 max-w-[60ch] text-[11.5px] leading-relaxed text-muted">
-                  Phase 2 adds Sign in with Freebuff. Your identity then keys every saved place, article and
-                  conversation, and no other account can read them.
+                  No identity provider is connected. Saved locations and preferences belong to this browser only.
                 </p>
               </div>
               <Badge tone="neutral">
                 <LogIn className="size-2.5" aria-hidden />
-                Sign-in in Phase 2
+                Not configured
               </Badge>
             </div>
             <div className="grid gap-px border-t border-line bg-line sm:grid-cols-3">
@@ -95,7 +94,7 @@ export function Profile() {
           </Card>
 
           <Card>
-            <CardHeader title="Data controls" subtitle="Available with accounts" />
+            <CardHeader title="Account data controls" subtitle="Unavailable until sign-in exists" />
             <ul className="divide-y divide-line">
               {[
                 { icon: Download, title: 'Export my data', body: 'A JSON file of your profile, saved items and history.' },
@@ -109,7 +108,7 @@ export function Profile() {
                       <div className="mt-0.5 text-[11px] text-dim">{row.body}</div>
                     </div>
                   </div>
-                  <Badge tone="neutral">Phase 2</Badge>
+                  <Badge tone="neutral">Not available</Badge>
                 </li>
               ))}
             </ul>
@@ -132,8 +131,9 @@ export function Profile() {
           <Card>
             <CardHeader title="Privacy" icon={<ShieldAlert className="size-[15px]" aria-hidden />} />
             <div className="px-4 pt-3 pb-4 text-[11px] leading-relaxed text-muted">
-              In Phase 1 nothing leaves this browser except map tiles. Weather, news, currency and AI requests
-              begin in Phase 3 and Phase 4, and each one is listed on the privacy page.
+              Public weather, place search, news, rates, earthquake and NASA requests go directly from this browser
+              to their providers. Those services receive your IP address and the query or coordinates needed for
+              the request. No AtlasPulse account identity is sent.
             </div>
             <div className="border-t border-line px-4 py-2.5">
               <Link to="/privacy" className="text-[11px] text-accent-strong hover:text-accent">

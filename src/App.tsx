@@ -1,8 +1,10 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
+import { GlobalBackdrop } from '@/components/atmosphere/GlobalBackdrop';
 import { Landing } from '@/pages/Landing';
 import { Skeleton } from '@/components/ui/States';
+import { usePreferences } from '@/features/preferences/usePreferences';
 
 function lazyNamed<T extends Record<string, React.ComponentType>>(
   loader: () => Promise<T>,
@@ -50,8 +52,17 @@ function RouteFallback() {
 }
 
 export function App() {
+  const { preferences } = usePreferences();
+
+  useEffect(() => {
+    document.documentElement.dataset['reducedData'] = String(preferences.reducedData);
+  }, [preferences.reducedData]);
+
   return (
-    <Routes>
+    <>
+      <GlobalBackdrop />
+      <div className="relative z-10">
+        <Routes>
       <Route path="/" element={<Landing />} />
       <Route
         element={
@@ -80,6 +91,8 @@ export function App() {
         <Route path="/dev/states" element={<DevStates />} />
         <Route path="*" element={<NotFound />} />
       </Route>
-    </Routes>
+        </Routes>
+      </div>
+    </>
   );
 }

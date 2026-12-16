@@ -125,7 +125,7 @@ export const NAV_GROUPS: NavGroup[] = [
         description: 'Ask about the data on this platform',
         icon: Sparkles,
         keywords: ['ai', 'summary', 'briefing', 'explain', 'ask', 'model'],
-        badge: 'Phase 4',
+        badge: 'Setup needed',
       },
     ],
   },

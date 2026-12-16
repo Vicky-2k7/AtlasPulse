@@ -28,7 +28,7 @@ const INITIAL: Message[] = [
     id: 'welcome',
     role: 'assistant',
     content:
-      'Ask about the data AtlasPulse holds: weather, news, earthquakes, reference rates, countries, air quality and space. Answers must cite the sources they use.',
+      'No model provider is configured, so this build cannot answer questions. Prompts stay in this page session and are not sent to a model; open the data pages to explore connected sources directly.',
     createdAt: 0,
   },
 ];
@@ -52,7 +52,7 @@ export function Assistant() {
         role: 'assistant',
         kind: 'not_configured',
         content:
-          'No AI provider is configured in this build, so I cannot answer. This is deliberate: a grounded answer needs the provider key on the server and connected data sources. In Phase 4 your question will be sent with only the retrieved facts, and each claim will carry its source id.',
+          'No AI provider is configured, so I cannot answer this question. A grounded response needs a server-side model credential and retrieved source facts. Your message stays in this page session and is not sent to a model.',
         createdAt: now + 1,
       },
     ]);
@@ -177,7 +177,7 @@ export function Assistant() {
                 </Kbd>
                 to send · Shift + Enter for a new line
               </span>
-              <span>Requests are limited per user per day</span>
+              <span>No model request is sent until a server provider is configured</span>
             </div>
           </div>
         </Card>
@@ -194,7 +194,7 @@ export function Assistant() {
           </Card>
 
           <Card>
-            <CardHeader title="Context passed to the model" subtitle="Phase 4" />
+            <CardHeader title="Context passed to the model" subtitle="Unavailable until server setup" />
             <ul className="divide-y divide-line text-[11.5px]">
               {['News headlines and quotes', 'Weather values', 'Earthquake facts', 'Reference rates', 'Country snapshot', 'Air-quality readings'].map((item) => (
                 <li key={item} className="flex items-center justify-between px-4 py-2">
@@ -225,7 +225,7 @@ export function Assistant() {
 
           <div className="flex items-start gap-2 rounded-md border border-line bg-surface p-3 text-[10.5px] leading-relaxed text-dim">
             <FileText className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            Conversation history will be stored per user with its sources. Nothing is stored in Phase 1.
+            Conversation history is kept in page memory only. Nothing is sent to a model or stored on a server.
           </div>
         </aside>
       </div>

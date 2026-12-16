@@ -5,6 +5,7 @@ import { CommandPalette } from '@/components/layout/CommandPalette';
 import { IconButton } from '@/components/ui/Button';
 import { Kbd } from '@/components/ui/Kbd';
 import { findNavItem } from '@/data/nav';
+import { useClock } from '@/hooks/useClock';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
@@ -12,6 +13,14 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { resolved, toggle } = useTheme();
   const [searchOpen, setSearchOpen] = useState(false);
   const current = findNavItem(location.pathname);
+  const now = useClock();
+  const utcLabel = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+    timeZone: 'UTC',
+  }).format(now);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -37,7 +46,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
 
   return (
     <>
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-bg/85 px-3 backdrop-blur-md sm:px-5">
+      <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-bg/55 px-3 backdrop-blur-xl sm:px-5">
         <IconButton label="Open navigation" className="lg:hidden" onClick={onOpenMenu}>
           <Menu className="size-[18px]" aria-hidden />
         </IconButton>
@@ -53,10 +62,14 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
         </div>
 
         <div className="ml-auto flex items-center gap-1.5">
+          <span className="ap-numeric mr-2 hidden items-center gap-1.5 text-[10.5px] text-dim lg:inline-flex" title="Coordinated Universal Time">
+            <span className="size-1.5 rounded-full bg-ok/80" aria-hidden />
+            {utcLabel} UTC
+          </span>
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            className="group hidden h-8 w-[230px] items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-left transition-colors hover:border-line-strong md:flex"
+            className="group hidden h-8 w-[230px] items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-left transition-colors hover:border-accent/40 md:flex"
             aria-label="Open global search"
           >
             <Search className="size-3.5 text-dim" aria-hidden />

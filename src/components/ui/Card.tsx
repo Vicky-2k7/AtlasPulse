@@ -5,7 +5,7 @@ export function Card({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        'relative rounded-lg border border-line bg-surface shadow-panel',
+        'ap-glass relative rounded-lg border border-line shadow-panel',
         'transition-colors duration-200',
         className,
       )}

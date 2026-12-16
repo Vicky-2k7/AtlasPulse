@@ -14,7 +14,7 @@ export function AppShell() {
   }, [location.pathname]);
 
   return (
-    <div className="min-h-dvh bg-bg">
+    <div className="relative min-h-dvh">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:rounded-md focus:border focus:border-accent focus:bg-elev focus:px-3 focus:py-2 focus:text-[12px] focus:text-ink"
@@ -25,7 +25,7 @@ export function AppShell() {
       <Sidebar />
       <MobileNav open={menuOpen} onClose={() => setMenuOpen(false)} />
 
-      <div className="lg:pl-[248px]">
+      <div className="relative z-10 lg:pl-[248px]">
         <Topbar onOpenMenu={() => setMenuOpen(true)} />
         <main id="main-content" tabIndex={-1}>
           <Outlet />

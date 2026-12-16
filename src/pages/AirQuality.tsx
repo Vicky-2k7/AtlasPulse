@@ -102,7 +102,7 @@ export function AirQuality() {
             <div className="grid gap-px border-t border-line bg-line sm:grid-cols-3">
               {[
                 ['1. Save a place', 'Name plus optional coordinates. Works now.'],
-                ['2. Resolve a city', 'Automatic lookup is not available yet.'],
+                ['2. Resolve a city', 'Search Open-Meteo geocoding from the location dialog.'],
                 ['3. Read stations', 'Needs the OpenAQ key on the server.'],
               ].map(([title, body]) => (
                 <div key={title} className="bg-surface px-4 py-3">
@@ -122,7 +122,7 @@ export function AirQuality() {
             <EmptyState
               icon={<MapPin className="size-[18px]" aria-hidden />}
               title="This location has no coordinates"
-              description={`“${selected.label}” is saved, but the station search needs a latitude and longitude. Add them now. The name alone cannot be geocoded yet.`}
+              description={`“${selected.label}” is saved, but station lookup needs a latitude and longitude. Edit the place and search its city name, or enter coordinates directly.`}
               action={
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <Button variant="primary" onClick={() => openEdit(selected)}>
@@ -161,7 +161,7 @@ export function AirQuality() {
               />
               <div className="grid gap-px bg-line sm:grid-cols-3">
                 {[
-                  { label: 'Search radius', value: `${SEARCH_RADIUS_KM} km` },
+                  { label: 'Default radius', value: `${SEARCH_RADIUS_KM} km` },
                   { label: 'Nearest station', value: DASH },
                   { label: 'Distance', value: DASH },
                 ].map((cell) => (
@@ -362,7 +362,7 @@ function PollutantCard({ name, note }: { name: string; note: string }) {
       </div>
       <CardFooter>
         <SourceMeta provider="OpenAQ" fetchedAt={null} showIcon={false} />
-        <span className="text-[10px] text-dim">0 readings</span>
+        <span className="text-[10px] text-dim">No readings · key required</span>
       </CardFooter>
     </Card>
   );
@@ -385,9 +385,9 @@ function DataChainCard({ resolved }: { resolved?: SavedLocation }) {
         },
     {
       title: 'City to coordinates',
-      detail: 'Automatic lookup is not available yet. Enter coordinates by hand.',
-      tone: 'warn' as const,
-      label: 'Not integrated',
+      detail: 'Search a city in the location dialog to fill coordinates.',
+      tone: 'ok' as const,
+      label: 'Available',
     },
     {
       title: 'Station readings',

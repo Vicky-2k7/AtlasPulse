@@ -5,17 +5,22 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { EmptyState, ErrorState, LoadingState, NotConnectedState, Skeleton, type PanelState } from '@/components/ui/States';
 import { SourceMeta } from '@/components/ui/Provenance';
 import type { WidgetMeta } from '@/features/dashboard/widgets';
+import { usePreferences } from '@/features/preferences/usePreferences';
 import { cn } from '@/lib/cn';
 
 /**
- * A dashboard widget. The state is explicit; before Phase 3 it is
- * `not_configured`, which is shown as such rather than filled with samples.
+ * A dashboard widget. Its state is explicit; unconfigured providers are shown
+ * as such rather than filled with samples.
  */
 export function WidgetBlock({
   widget,
   state = 'not_configured',
   children,
   footer,
+  fetchedAt = null,
+  stale = false,
+  onRetry,
+  notConfiguredNote,
   route,
   className,
   showSource = true,
@@ -24,10 +29,16 @@ export function WidgetBlock({
   state?: PanelState;
   children?: ReactNode;
   footer?: ReactNode;
+  fetchedAt?: Date | number | null;
+  stale?: boolean;
+  onRetry?: () => void;
+  notConfiguredNote?: string;
   route?: string;
   className?: string;
   showSource?: boolean;
 }) {
+  const { preferences } = usePreferences();
+
   return (
     <Card className={cn('flex flex-col', className)}>
       <CardHeader
@@ -43,9 +54,9 @@ export function WidgetBlock({
               Open
               <ArrowUpRight className="size-3" aria-hidden />
             </Link>
-          ) : (
+          ) : preferences.showPhaseBadges ? (
             <span className="text-[10px] text-dim">{widget.phase}</span>
-          )
+          ) : null
         }
       />
       <div className="flex-1">
@@ -55,15 +66,15 @@ export function WidgetBlock({
           <EmptyState title="Nothing to show" description="The source answered with an empty result set." />
         ) : null}
         {state === 'error' ? (
-          <ErrorState description={`${widget.provider} did not answer. No substitute data is shown.`} />
+          <ErrorState description={`${widget.provider} did not answer. No substitute data is shown.`} onRetry={onRetry} />
         ) : null}
         {state === 'not_configured' ? (
-          <NotConnectedState provider={widget.provider} feature={widget.title} phase={widget.phase} compact />
+          <NotConnectedState provider={widget.provider} feature={widget.title} phase={widget.phase} note={notConfiguredNote} compact />
         ) : null}
       </div>
       <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2">
         {showSource ? (
-          <SourceMeta provider={widget.provider} fetchedAt={null} showIcon={false} />
+          <SourceMeta provider={widget.provider} fetchedAt={fetchedAt} stale={stale} showIcon={false} />
         ) : (
           <span className="text-[10.5px] text-dim">Local to this device</span>
         )}

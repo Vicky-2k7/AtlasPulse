@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { AlertTriangle, Check, Info } from 'lucide-react';
+import { AlertTriangle, Check, Info, Loader2 } from 'lucide-react';
 import { Badge, StatusDot } from '@/components/ui/Badge';
-import { Button, IconButton } from '@/components/ui/Button';
+import { Button, buttonClasses } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { ChartFrame } from '@/components/ui/ChartFrame';
 import { DataTable, type Column } from '@/components/ui/DataTable';
@@ -83,11 +83,11 @@ export function DevStates() {
               </Card>
               <Card>
                 <CardHeader title="Empty" subtitle="The source answered with nothing" />
-                <EmptyState title="No rows in this range" description="Widen the time window or clear the filters." />
+                <EmptyState title="No rows in this fixture" description="This labelled specimen has no matching rows." />
               </Card>
               <Card>
-                <CardHeader title="Error" subtitle="Safe message and retry" />
-                <ErrorState code="UPSTREAM_TIMEOUT" onRetry={() => undefined} />
+                <CardHeader title="Error" subtitle="Safe message" />
+                <ErrorState code="UPSTREAM_TIMEOUT" />
               </Card>
               <Card>
                 <CardHeader title="Not connected" subtitle="The honest default" />
@@ -116,7 +116,7 @@ export function DevStates() {
                   fetchedAt={state === 'ready' ? new Date() : null}
                 >
                   <div className="flex h-full items-center justify-center text-[11px] text-dim">
-                    Chart content mounts here in Phase 3.
+                    Example chart area for this state.
                   </div>
                 </ChartFrame>
               ))}
@@ -151,25 +151,19 @@ export function DevStates() {
                 Static specimens. These example buttons show how the styles look and do not perform actions.
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <Button variant="primary">Primary</Button>
-                <Button variant="secondary">Secondary</Button>
-                <Button variant="subtle">Subtle</Button>
-                <Button variant="ghost">Ghost</Button>
-                <Button variant="danger">Danger</Button>
-                <Button variant="primary" loading>
-                  Loading
-                </Button>
-                <Button variant="secondary" disabled>
-                  Disabled
-                </Button>
-                <IconButton label="Icon button example" variant="secondary">
-                  <Info className="size-4" aria-hidden />
-                </IconButton>
+                <span className={buttonClasses('primary')}>Primary</span>
+                <span className={buttonClasses('secondary')}>Secondary</span>
+                <span className={buttonClasses('subtle')}>Subtle</span>
+                <span className={buttonClasses('ghost')}>Ghost</span>
+                <span className={buttonClasses('danger')}>Danger</span>
+                <span className={buttonClasses('primary')}><Loader2 className="size-4 animate-spin" aria-hidden />Loading</span>
+                <span className={`${buttonClasses('secondary')} opacity-45`}>Disabled</span>
+                <span aria-hidden className={buttonClasses('secondary', 'icon')}><Info className="size-4" /></span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" variant="secondary">Small</Button>
-                <Button size="md" variant="secondary">Medium</Button>
-                <Button size="lg" variant="secondary">Large</Button>
+                <span className={buttonClasses('secondary', 'sm')}>Small</span>
+                <span className={buttonClasses('secondary', 'md')}>Medium</span>
+                <span className={buttonClasses('secondary', 'lg')}>Large</span>
                 <span className="inline-flex items-center gap-1 text-[11px] text-dim">
                   Shortcut <Kbd>K</Kbd>
                 </span>

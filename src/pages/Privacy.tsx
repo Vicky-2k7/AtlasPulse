@@ -9,11 +9,11 @@ const sections: LegalSection[] = [
         <p>
           AtlasPulse is a dashboard for public data. This policy explains what the application stores, what it
           sends to other services, and what it does not do. It describes the current build and will be updated
-          as each phase adds a capability.
+          as each capability changes.
         </p>
         <p>
-          In Phase 1 there is no account system and no server storage. All personal data stays in your browser
-          except map tile requests, described below.
+          There is no account system or server storage. Personal settings and saved places stay in your browser;
+          public data requests are sent directly to their named providers as described below.
         </p>
       </>
     ),
@@ -31,8 +31,7 @@ const sections: LegalSection[] = [
           <li>Your recent search terms.</li>
         </ul>
         <p>
-          You can clear all of it from Settings. It is not sent to AtlasPulse servers, because in this build
-          there are none.
+          You can clear all of it from Settings. AtlasPulse does not receive or sync this local data.
         </p>
       </>
     ),
@@ -43,13 +42,15 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          Map tiles are requested directly from the map tile provider, OpenStreetMap. The provider receives your
-          IP address and the map area you view, as with any website request.
+          Map tiles are requested directly from OpenStreetMap, which receives your IP address and the map area
+          you view. When you search a place, the query is sent to Open-Meteo geocoding. Weather coordinates go to
+          Open-Meteo; currency pairs go to Frankfurter; news terms and filters go to GDELT; earthquake filters go
+          to USGS; and an APOD date goes to NASA. Each provider also receives your IP address.
         </p>
         <p>
-          When provider integrations are added in Phase 3, requests go through the AtlasPulse server. The server
-          sends only what the provider needs: for example coordinates for weather, or a search term for news.
-          Your identity is not included. Each provider will be listed here before it goes live.
+          These public-source requests currently run from your browser. REST Countries v5 and OpenAQ are not
+          called because their keys are not configured; credentials must be added to a server-side integration,
+          never to browser code. The assistant and account services are not active.
         </p>
       </>
     ),
@@ -60,14 +61,9 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          There are no accounts yet. Phase 2 adds a delegated sign-in. AtlasPulse will not store passwords. The
-          identity provider's identifier keys your saved data, and the server checks that identifier on every
-          request.
-        </p>
-        <p>
-          You will be able to export your data as JSON and delete your account. Deletion removes your saved
-          items immediately. Anonymised usage counts, which have no link to you, are kept for provider
-          accounting.
+          There are no accounts or server-side personal records. Account sign-in, export and deletion are not
+          offered in this build. Any future account feature needs a separate privacy notice and server-side
+          access controls before it is enabled.
         </p>
       </>
     ),
@@ -78,11 +74,10 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          The AI assistant is not active in this build. When it is enabled, only the facts needed for your
-          question are sent to the chosen model provider, together with your question. Keys stay on the server.
-          Conversations are stored per account with their cited sources, and can be deleted.
+          The assistant does not send prompts to a model in this build. A future model integration would need
+          to identify the provider and disclose the request contents, retention and deletion behavior before
+          it is enabled. No model credential is configured.
         </p>
-        <p>No model provider is used to train on your data by AtlasPulse.</p>
       </>
     ),
   },
@@ -104,9 +99,9 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          Browser data stays until you clear it. Server-side retention periods will be published with Phase 2:
-          saved items until deletion, search history capped per account, AI conversations limited to 90 days,
-          provider usage logs pruned at 30 days.
+          Browser data stays until you clear it. There is no server-side account, search, prompt or provider
+          usage log in this build. Any server-side retention rules will be documented before such a service is
+          enabled.
         </p>
       </>
     ),
@@ -117,8 +112,8 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          You can clear local data now, at any time. Once accounts exist you will be able to access, correct,
-          export and delete your data from the profile page.
+          You can clear local data now in Settings. There is no server account to access, correct, export or
+          delete. If accounts are added, those rights and controls will be documented before release.
         </p>
         <p>
           This policy is a working draft for a pre-launch product. A contact address and a legal entity will be
@@ -135,7 +130,7 @@ export function Privacy() {
       eyebrow="Legal · Privacy"
       title="Privacy policy"
       description="What AtlasPulse stores, what it sends, and what it refuses to collect."
-      updated="13 December 2026"
+      updated="14 December 2026"
       notice="Draft for a pre-launch build. No accounts, analytics or AI calls exist yet."
       sections={sections}
     />

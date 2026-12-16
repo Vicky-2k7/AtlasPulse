@@ -1,5 +1,30 @@
 # Changelog
 
+## [Unreleased] — 2026-12-14 — Functional data integration and audit
+
+### Added
+- Live Open-Meteo weather and place lookup, Frankfurter rates/conversion/history, GDELT Context
+  news search, USGS earthquakes and map layer, and NASA APOD lookup.
+- Shared provider validation, bounded memory caching, timeout/cancellation, retry, request spacing,
+  source/freshness labels and visible stale fallback.
+- Product audit, current interaction inventory, and provider/environment/known-limitations notes.
+- Distance-unit, widget-status and reduced-animation preferences now affect the application.
+
+### Changed
+- Dashboards use connected provider data and expose per-source states; unavailable credentialed
+  providers remain explicitly unconfigured.
+- Country search, OpenAQ measurements and assistant responses are labelled unavailable until a secure
+  server integration and required credentials are configured.
+
+### Fixed
+- Strict currency amount parsing, news result count formatting, destructive-reset confirmation,
+  global-search focus containment, and previously ineffective settings.
+- Weather condition labels rendering as empty metrics and NASA's HTML-wrapped credits displaying as raw markup.
+
+### Verification
+- See [TESTING.md](TESTING.md) for the final branch checks and limits. Live public-provider checks
+  demonstrate availability at probe time only; they do not guarantee future uptime or commercial rights.
+
 ## [0.3.0] — 2026-12-13 — Usability and visual pass (still Phase 1)
 
 ### Added

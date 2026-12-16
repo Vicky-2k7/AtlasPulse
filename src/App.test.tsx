@@ -56,10 +56,11 @@ describe('route rendering', () => {
     expect(screen.getByRole('main')).toBeInTheDocument();
   });
 
-  it('shows honest not-connected copy instead of numbers', async () => {
+  it('explains the weather location requirement instead of showing numbers', async () => {
     renderAt('/weather');
     expect(await screen.findByRole('heading', { level: 1, name: /weather explorer/i })).toBeInTheDocument();
-    expect(screen.getAllByText(/not connected/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/choose a place to start/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/open-meteo/i).length).toBeGreaterThan(0);
     expect(screen.queryByText(/sample data/i)).not.toBeInTheDocument();
   });
 });

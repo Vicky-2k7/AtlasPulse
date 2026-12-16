@@ -28,9 +28,10 @@ await page.goto(`${BASE}/dashboard`, { waitUntil: 'domcontentloaded' });
 await page.evaluate(() => window.localStorage.clear());
 
 const errors = [];
+let expectedMockProviderErrors = false;
 page.on('pageerror', (error) => errors.push(error.message));
 page.on('console', (message) => {
-  if (message.type() === 'error' && !message.text().includes('tile')) errors.push(message.text());
+  if (message.type() === 'error' && !message.text().includes('tile') && !(expectedMockProviderErrors && message.text().includes('503'))) errors.push(message.text());
 });
 
 async function check(name, fn) {
@@ -53,6 +54,7 @@ async function addLocation(label, lat, lon, trigger = 'Add location') {
 
 // 1. Direct navigation, every route by URL, plus the two legal pages and the 404.
 const URLS = [
+  ['/', 'One world. One signal.'],
   ...NAV,
   ['/privacy', 'Privacy policy'],
   ['/terms', 'Terms of service'],
@@ -85,6 +87,20 @@ await check('landing CTA opens dashboard', async () => {
   await page.getByRole('link', { name: /explore the platform/i }).click();
   await page.waitForURL('**/dashboard');
   await page.getByRole('heading', { level: 1, name: 'World at a glance' }).waitFor();
+});
+
+await check('landing section anchors and footer legal links navigate', async () => {
+  await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
+  const nav = page.getByRole('navigation', { name: 'Landing' });
+  for (const [label, target] of [['Platform', 'platform'], ['Sources', 'sources'], ['Data standard', 'standard']]) {
+    await nav.getByRole('link', { name: label, exact: true }).click();
+    await page.waitForURL(`**/#${target}`);
+    await page.locator(`#${target}`).waitFor();
+  }
+  await page.goto(`${BASE}/dashboard`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy' }).click();
+  await page.waitForURL('**/privacy');
+  await page.getByRole('heading', { level: 1, name: 'Privacy policy' }).waitFor();
 });
 
 // 4. Theme toggle changes the document theme and persists after reload.
@@ -121,6 +137,22 @@ await check('search shows an honest empty state', async () => {
   await page.keyboard.press('Escape');
 });
 
+await check('search traps keyboard focus and restores its trigger', async () => {
+  const trigger = page.getByRole('button', { name: 'Open global search' });
+  await trigger.click();
+  const input = page.getByLabel('Search AtlasPulse');
+  await input.waitFor();
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Search AtlasPulse');
+  await page.keyboard.press('Shift+Tab');
+  const wrappedToClose = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Close search');
+  if (!wrappedToClose) throw new Error('Shift+Tab escaped the search dialog');
+  await page.keyboard.press('Tab');
+  if (!(await input.evaluate((element) => element === document.activeElement))) throw new Error('Tab did not wrap to search input');
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Global search' }).waitFor({ state: 'detached' });
+  if (!(await trigger.evaluate((element) => element === document.activeElement))) throw new Error('focus did not return to the search trigger');
+});
+
 // 6. Location management: add, reload, add a second, change, default, delete.
 await check('add a location with coordinates', async () => {
   await page.goto(`${BASE}/saved`, { waitUntil: 'networkidle' });
@@ -141,6 +173,21 @@ await check('add a second location without coordinates', async () => {
   await page.getByText('Coordinates not set').first().waitFor();
 });
 
+await check('saved-place filter, edit and clear-filter actions', async () => {
+  await page.goto(`${BASE}/saved`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Filter saved places').fill('Second Place');
+  await page.getByText('Second Place').first().waitFor();
+  if (await page.locator('ul li').filter({ hasText: 'Test Harbour' }).count()) throw new Error('saved-place filter left an unrelated row visible');
+  await page.getByLabel('Filter saved places').fill('');
+  await page.getByRole('button', { name: 'Edit Test Harbour' }).click();
+  await page.getByLabel('Note').fill('Edited during interaction audit');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.getByText('Edited during interaction audit').waitFor();
+  await page.getByLabel('Filter saved places').fill('missing-place-probe');
+  await page.getByRole('button', { name: 'Clear filter' }).click();
+  if (await page.getByLabel('Filter saved places').inputValue()) throw new Error('clear filter did not reset the query');
+});
+
 await check('air quality opens the last selected location and explains missing coordinates', async () => {
   await page.goto(`${BASE}/air`, { waitUntil: 'networkidle' });
   await page.getByText('This location has no coordinates').waitFor();
@@ -159,11 +206,32 @@ await check('location selector changes the selected place', async () => {
   await page.getByRole('link', { name: /open map/i }).waitFor();
 });
 
-await check('selected location survives navigation', async () => {
+const weatherMatcher = /api\.open-meteo\.com\/v1\/forecast/;
+const weatherHandler = (route) => route.fulfill({
+  status: 200,
+  contentType: 'application/json',
+  body: JSON.stringify({
+    timezone: 'Europe/London',
+    current: { time: '2026-12-14T10:00', temperature_2m: 9, apparent_temperature: 7, relative_humidity_2m: 80, wind_speed_10m: 12, precipitation: 0, weather_code: 3 },
+    current_units: { temperature_2m: '°C', wind_speed_10m: 'km/h', precipitation: 'mm' },
+    hourly: { time: ['2026-12-14T10:00'], temperature_2m: [9], precipitation_probability: [10], weather_code: [3] },
+    daily: { time: ['2026-12-14'], weather_code: [3], temperature_2m_max: [10], temperature_2m_min: [5], precipitation_sum: [1], sunrise: ['2026-12-14T08:00'], sunset: ['2026-12-14T16:00'] },
+  }),
+});
+await page.route(weatherMatcher, weatherHandler);
+await check('weather uses provider data and converts the saved temperature preference', async () => {
   await page.getByRole('link', { name: 'Weather', exact: true }).first().click();
   await page.waitForURL('**/weather');
-  await page.getByText('Test Harbour').first().waitFor();
+  await page.getByText('Overcast').first().waitFor();
+  let text = await page.locator('main').innerText();
+  if (!/9\.0\s+°C/.test(text)) throw new Error(`provider temperature was not rendered in Celsius: ${JSON.stringify(text.slice(0, 900))}`);
+  if (await page.getByText('Overcast', { exact: true }).count() < 2) throw new Error('condition metric did not render the weather-code label');
+  await page.getByRole('img', { name: 'Hourly temperature for Test Harbour' }).waitFor();
+  await page.getByRole('button', { name: '°F' }).click();
+  text = await page.locator('main').innerText();
+  if (!/48\.2\s+°F/.test(text)) throw new Error(`temperature preference did not convert the provider value: ${JSON.stringify(text.slice(0, 900))}`);
 });
+await page.unroute(weatherMatcher, weatherHandler);
 
 await check('set default location, then delete it', async () => {
   await page.goto(`${BASE}/saved`, { waitUntil: 'networkidle' });
@@ -194,6 +262,28 @@ await check('invalid coordinates show a readable error', async () => {
   if (await page.getByText('Bad Point').count()) throw new Error('invalid location was saved');
 });
 
+const geocodingMatcher = /geocoding-api\.open-meteo\.com\/v1\/search/;
+const geocodingHandler = (route) => route.fulfill({
+  status: 200,
+  contentType: 'application/json',
+  body: JSON.stringify({ results: [{ id: 1, name: 'Oslo', latitude: 59.9139, longitude: 10.7522, country: 'Norway', country_code: 'NO', admin1: 'Oslo', population: 709_000 }] }),
+});
+await page.route(geocodingMatcher, geocodingHandler);
+await check('place search fills validated coordinates', async () => {
+  await page.goto(`${BASE}/saved`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Add location' }).click();
+  await page.getByLabel('Display name').fill('Oslo probe');
+  await page.getByLabel('City or place').fill('Oslo');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('button', { name: /Oslo, Oslo, Norway/ }).click();
+  if (await page.getByLabel('Latitude').inputValue() !== '59.9139') throw new Error('latitude was not filled from the selected result');
+  if (await page.getByLabel('Longitude').inputValue() !== '10.7522') throw new Error('longitude was not filled from the selected result');
+  await page.getByRole('button', { name: 'Save location' }).click();
+  await page.getByText('Oslo probe').first().waitFor();
+  await page.getByRole('button', { name: 'Remove Oslo probe' }).click();
+});
+await page.unroute(geocodingMatcher, geocodingHandler);
+
 await check('air quality keeps location management independent of the API key', async () => {
   await page.goto(`${BASE}/air`, { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Add location' }).first().waitFor();
@@ -213,8 +303,71 @@ await check('currency amount validation', async () => {
 await check('currency convert reaches a named state', async () => {
   await page.getByLabel('Amount').fill('100');
   await page.getByRole('button', { name: 'Convert' }).click();
-  await page.getByText(/not connected|Frankfurter|no rate/i).first().waitFor();
+  await page.getByText(/reference rate is not available|reference rate dated/i).first().waitFor();
 });
+
+await check('currency swap changes both pair selectors without submitting', async () => {
+  await page.getByRole('button', { name: 'Swap currencies' }).click();
+  if (await page.getByLabel('From', { exact: true }).inputValue() !== 'USD') throw new Error('base currency did not swap');
+  if (await page.getByLabel('To', { exact: true }).inputValue() !== 'EUR') throw new Error('quote currency did not swap');
+});
+
+const quakePreferenceMatcher = /earthquake\.usgs\.gov\/fdsnws\/event\/1\/query/;
+const quakePreferenceHandler = (route) => route.fulfill({
+  status: 200,
+  contentType: 'application/json',
+  body: JSON.stringify({ type: 'FeatureCollection', features: [{ id: 'prefs-probe-1', properties: { time: Date.now(), mag: 3.1, place: 'Preference Probe', tsunami: 0, url: 'https://earthquake.usgs.gov/earthquakes/eventpage/prefs-probe-1' }, geometry: { coordinates: [0, 0, 10] } }] }),
+});
+await page.route(quakePreferenceMatcher, quakePreferenceHandler);
+await check('distance, phase-label and reduced-motion preferences apply and persist', async () => {
+  await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Miles' }).click();
+  await page.getByRole('switch', { name: 'Show widget status labels' }).click();
+  await page.getByRole('switch', { name: 'Reduce animated detail' }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.reducedData === 'true');
+  const stored = await page.evaluate(() => JSON.parse(window.localStorage.getItem('atlaspulse.preferences')));
+  if (stored.distanceUnit !== 'mi' || stored.showPhaseBadges !== false || stored.reducedData !== true) {
+    throw new Error(`preference values were not persisted: ${JSON.stringify(stored)}`);
+  }
+  await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
+  if (await page.getByText('Active', { exact: true }).count()) throw new Error('phase labels remain visible after disabling them');
+  if (await page.evaluate(() => document.documentElement.dataset.reducedData) !== 'true') throw new Error('reduced-motion preference did not apply after navigation');
+  await page.goto(`${BASE}/earthquakes`, { waitUntil: 'networkidle' });
+  await page.getByText('6.2 mi').first().waitFor();
+});
+await page.unroute(quakePreferenceMatcher, quakePreferenceHandler);
+
+const frankfurterMatcher = /api\.frankfurter\.dev\/v2\//;
+const frankfurterHandler = (route) => {
+  const url = new URL(route.request().url());
+  const date = '2026-12-14';
+  const source = { key: 'ECB', date, rate: 1.25 };
+  if (url.pathname.includes('/rate/')) {
+    const path = url.pathname.split('/');
+    const base = path.at(-2);
+    const quote = path.at(-1);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ date, base, quote, rate: 1.25, providers: [source] }) });
+  }
+  const base = url.searchParams.get('base') ?? 'EUR';
+  const quotes = (url.searchParams.get('quotes') ?? 'USD').split(',').filter((quote) => quote !== base);
+  const rows = quotes.map((quote) => ({ date, base, quote, rate: 1.25, providers: [source] }));
+  return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) });
+};
+await page.route(frankfurterMatcher, frankfurterHandler);
+await check('currency converts from provider rate and exposes contributor details', async () => {
+  await page.goto(`${BASE}/currency`, { waitUntil: 'networkidle' });
+  await page.getByLabel('From', { exact: true }).selectOption('GBP');
+  await page.getByLabel('To', { exact: true }).selectOption('JPY');
+  await page.getByLabel('Amount').fill('100');
+  await page.getByRole('button', { name: 'Convert' }).click();
+  await page.getByText('125JPY', { exact: true }).waitFor();
+  const text = await page.locator('main').innerText();
+  if (!text.includes('1.25 JPY per GBP')) throw new Error('conversion did not use the returned reference rate');
+  await page.getByText('Rate contributors (1)').click();
+  await page.getByText('ECB', { exact: true }).waitFor();
+  await page.getByRole('img', { name: 'Thirty-day GBP to JPY reference exchange rate' }).waitFor();
+});
+await page.unroute(frankfurterMatcher, frankfurterHandler);
 
 // 8. Dashboard layout controls.
 await check('dashboard widget hide persists', async () => {
@@ -224,6 +377,17 @@ await check('dashboard widget hide persists', async () => {
   await page.waitForTimeout(200);
   const stored = await page.evaluate(() => window.localStorage.getItem('atlaspulse.dashboard-widgets'));
   if (!stored || !JSON.parse(stored).hidden.length) throw new Error('hidden widget was not stored');
+});
+
+await check('dashboard move and finish-customising actions persist widget order', async () => {
+  await page.goto(`${BASE}/my-dashboard`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Customise layout' }).click();
+  await page.getByRole('button', { name: 'Move Global news down' }).click();
+  await page.waitForFunction(() => {
+    const stored = JSON.parse(window.localStorage.getItem('atlaspulse.dashboard-widgets') ?? '{}');
+    return stored.order?.[1] === 'quakes' && stored.order?.[2] === 'news';
+  });
+  await page.getByRole('button', { name: 'Finish customising' }).click();
 });
 
 await check('dashboard reset restores every widget', async () => {
@@ -240,21 +404,248 @@ await check('news window filter updates the feed subtitle', async () => {
   await page.getByText(/last 7d/i).first().waitFor();
 });
 
-await check('country search and reset work', async () => {
-  await page.goto(`${BASE}/countries`, { waitUntil: 'networkidle' });
-  await page.getByLabel('Search countries').fill('zzz');
-  await page.getByText(/no countries in the snapshot/i).waitFor();
-  await page.getByRole('button', { name: 'Reset' }).click();
-  await page.getByText(/0 of 0 in the local snapshot/i).waitFor();
+await check('news rejects malformed country and domain filters', async () => {
+  await page.goto(`${BASE}/news`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Country').fill('U');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByText(/country must be a two-letter ISO code/i).waitFor();
+  await page.getByLabel('Country').fill('DE');
+  await page.getByLabel('Domain').fill('reuters.com/news');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByText(/enter a domain such as reuters.com/i).waitFor();
 });
+
+const gdeltMatcher = /api\.gdeltproject\.org\/api\/v2\/context\/context/;
+let gdeltQuery = '';
+let gdeltTimespan = '';
+const gdeltHandler = (route) => {
+  const url = new URL(route.request().url());
+  gdeltQuery = url.searchParams.get('query') ?? '';
+  gdeltTimespan = url.searchParams.get('timespan') ?? '';
+  return route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ articles: [{ url: 'https://news.example/energy', title: 'Fixture coverage result', seendate: '20261214T101500Z', domain: 'news.example', language: 'English', sourcecountry: 'United States', sentence: 'A provider matched this sentence.' }] }),
+  });
+};
+await page.route(gdeltMatcher, gdeltHandler);
+await check('news search submits query and provider filters', async () => {
+  await page.goto(`${BASE}/news`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Search coverage').fill('energy security');
+  await page.getByLabel('Country').fill('US');
+  await page.getByLabel('Domain').fill('reuters.com');
+  await page.getByLabel('Window').selectOption('7d');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('link', { name: 'Fixture coverage result' }).waitFor();
+  if (!gdeltQuery.includes('energy security') || !gdeltQuery.includes('sourcecountry:US') || !gdeltQuery.includes('domain:reuters.com')) {
+    throw new Error(`provider query did not include submitted filters: ${gdeltQuery}`);
+  }
+  if (gdeltTimespan !== '7d') throw new Error(`time window was not submitted: ${gdeltTimespan}`);
+  const countLabel = await page.getByText(/\d+ results/).first().textContent();
+  if (countLabel?.includes('$')) throw new Error(`unexpected currency prefix in result count: ${countLabel}`);
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  if (await page.getByLabel('Country').inputValue()) throw new Error('clear search did not reset the country filter');
+  await page.getByRole('tab', { name: 'Climate' }).click();
+  await page.getByRole('link', { name: 'Fixture coverage result' }).waitFor();
+  if (!/climate/i.test(gdeltQuery)) throw new Error(`topic tab did not update the GDELT query: ${gdeltQuery}`);
+});
+await page.unroute(gdeltMatcher, gdeltHandler);
+
+await check('country explorer explains its secure key requirement without a dead search', async () => {
+  await page.goto(`${BASE}/countries`, { waitUntil: 'networkidle' });
+  await page.getByText('Server key required').first().waitFor();
+  if (await page.getByLabel('Search countries').count()) throw new Error('country search is shown without a connected dataset');
+  await page.getByText(/country search can run/i).waitFor();
+});
+
+const apodMatcher = /science\.nasa\.gov\/wp-json\/wp\/v2\/apod-basic\//;
+let requestedApodDate = '';
+let retryApodRequests = 0;
+const apodHandler = (route) => {
+  const url = new URL(route.request().url());
+  requestedApodDate = url.pathname.split('/').at(-1) ?? '';
+  if (requestedApodDate === '261212') {
+    retryApodRequests += 1;
+    if (retryApodRequests < 3) return route.fulfill({ status: 503, body: 'temporary provider failure' });
+  }
+  return route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{ date: `20${requestedApodDate.slice(0, 2)}-${requestedApodDate.slice(2, 4)}-${requestedApodDate.slice(4, 6)}`, title: requestedApodDate === '261212' ? 'Recovered APOD entry' : 'Historical sky entry', permalink: 'https://apod.nasa.gov/apod/ap261213.html', media_type: 'video', explanation: 'A dated astronomy entry.', credit: 'Example astronomer', url: 'https://images.example/apod.mp4' }]),
+  });
+};
+await page.route(apodMatcher, apodHandler);
+await check('space date search requests the selected NASA entry', async () => {
+  await page.goto(`${BASE}/space`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Picture date').fill('2026-12-13');
+  await page.getByRole('button', { name: 'Load date' }).click();
+  await page.getByText('Historical sky entry').waitFor();
+  if (requestedApodDate !== '261213') throw new Error(`NASA request used the wrong date: ${requestedApodDate}`);
+  await page.getByText('Example astronomer').first().waitFor();
+});
+
+await check('NASA provider failures show an error and manual retry recovers', async () => {
+  expectedMockProviderErrors = true;
+  try {
+    await page.getByLabel('Picture date').fill('2026-12-12');
+    await page.getByRole('button', { name: 'Load date' }).click();
+    await page.getByRole('button', { name: 'Retry' }).waitFor();
+    if (retryApodRequests !== 2) throw new Error(`expected one bounded retry before the error state, got ${retryApodRequests} requests`);
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await page.getByText('Recovered APOD entry').waitFor();
+    if (retryApodRequests !== 3) throw new Error(`manual retry did not issue a fresh request, got ${retryApodRequests} requests`);
+  } finally {
+    expectedMockProviderErrors = false;
+  }
+});
+await page.unroute(apodMatcher, apodHandler);
+
+await check('assistant suggestions, send action and unavailable state are honest', async () => {
+  await page.goto(`${BASE}/assistant`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Explain the strongest earthquake this week' }).click();
+  const input = page.getByLabel('Your question');
+  if (await input.inputValue() !== 'Explain the strongest earthquake this week') throw new Error('suggestion did not fill the composer');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByText(/No AI provider is configured, so I cannot answer this question/).waitFor();
+  await page.getByText('0 sources · no model call was made').waitFor();
+});
+
+const quakeFilterMatcher = /earthquake\.usgs\.gov\/fdsnws\/event\/1\/query/;
+let requestedMinimumMagnitude = '';
+const fixtureQuakes = [
+  { id: 'filter-chile', time: Date.now(), mag: 3.2, place: 'Chile', tsunami: 0, url: 'https://earthquake.usgs.gov/earthquakes/eventpage/filter-chile', coordinates: [-70, -30, 10] },
+  { id: 'filter-japan', time: Date.now() - 20_000, mag: 5.1, place: 'Japan', tsunami: 1, url: 'https://earthquake.usgs.gov/earthquakes/eventpage/filter-japan', coordinates: [140, 36, 20] },
+  { id: 'filter-alaska', time: Date.now() - 30_000, mag: 4.7, place: 'Alaska', tsunami: 0, url: 'https://earthquake.usgs.gov/earthquakes/eventpage/filter-alaska', coordinates: [-150, 60, 30] },
+];
+const quakeFilterHandler = (route) => {
+  const url = new URL(route.request().url());
+  requestedMinimumMagnitude = url.searchParams.get('minmagnitude') ?? '';
+  const minimum = Number(requestedMinimumMagnitude);
+  return route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ type: 'FeatureCollection', features: fixtureQuakes.filter((event) => event.mag >= minimum).map((event) => ({ id: event.id, properties: { time: event.time, mag: event.mag, place: event.place, tsunami: event.tsunami, url: event.url }, geometry: { coordinates: event.coordinates } })) }),
+  });
+};
+await page.route(quakeFilterMatcher, quakeFilterHandler);
+await check('earthquake time, magnitude, place, sorting and reset affect real results', async () => {
+  await page.goto(`${BASE}/earthquakes`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Window').selectOption('7d');
+  await page.getByLabel('Minimum magnitude').selectOption('4.5');
+  await page.getByText('Japan').first().waitFor();
+  if (await page.locator('table tbody tr').count() !== 2) throw new Error('minimum-magnitude filter did not remove the small event');
+  if (requestedMinimumMagnitude !== '4.5') throw new Error(`USGS did not receive minmagnitude=4.5: ${requestedMinimumMagnitude}`);
+  await page.getByLabel('Place contains').fill('Chile');
+  await page.getByText('No events match this place').waitFor();
+  await page.getByLabel('Minimum magnitude').selectOption('0');
+  await page.getByLabel('Place contains').fill('');
+  await page.getByLabel('Sort by').selectOption('strongest');
+  const firstRow = await page.locator('table tbody tr').first().innerText();
+  if (!firstRow.includes('Japan')) throw new Error(`strongest-first sort did not reorder the events: ${firstRow}`);
+  await page.getByRole('button', { name: 'Reset' }).click();
+  if (await page.getByLabel('Window').inputValue() !== '24h') throw new Error('reset did not restore the default window');
+  await page.getByRole('row').filter({ hasText: 'Chile' }).waitFor();
+  await page.getByRole('img', { name: 'Earthquake count by magnitude band' }).waitFor();
+  if (requestedMinimumMagnitude !== '2.5') throw new Error(`reset did not restore the default USGS magnitude: ${requestedMinimumMagnitude}`);
+});
+await page.unroute(quakeFilterMatcher, quakeFilterHandler);
 
 // 10. Map: add a place through the map page and fly to it.
 await check('map adds a place and lists it', async () => {
   await page.goto(`${BASE}/map`, { waitUntil: 'networkidle' });
   await addLocation('Map Point', '48.85', '2.35', 'Add a place');
   await page.getByText('Map Point').first().waitFor();
-  const markerCount = await page.getByText(/Markers: \d+/).first().textContent();
-  if (!markerCount || !/Markers: [1-9]/.test(markerCount)) throw new Error(`marker count not updated: ${markerCount}`);
+  const markerCount = await page.getByText(/Places: \d+/).first().textContent();
+  if (!markerCount || !/Places: [1-9]/.test(markerCount)) throw new Error(`place count not updated: ${markerCount}`);
+  const row = page.locator('aside li').filter({ hasText: 'Map Point' }).first();
+  await row.locator('button').first().click();
+  await page.waitForFunction(() => {
+    const state = JSON.parse(window.localStorage.getItem('atlaspulse.saved-locations') ?? '{}');
+    return state.selectedId === state.items?.find((item) => item.label === 'Map Point')?.id;
+  });
+  await row.getByRole('button', { name: 'Set Map Point as default' }).click();
+  await page.waitForFunction(() => {
+    const state = JSON.parse(window.localStorage.getItem('atlaspulse.saved-locations') ?? '{}');
+    return state.defaultId === state.items?.find((item) => item.label === 'Map Point')?.id;
+  });
+  await row.getByRole('button', { name: 'Remove Map Point' }).click();
+  await page.getByText('Map Point').waitFor({ state: 'detached' });
+});
+
+await check('Leaflet zoom controls change the map tile zoom', async () => {
+  const firstTile = page.locator('.leaflet-tile').first();
+  await firstTile.waitFor();
+  const beforeUrl = await firstTile.getAttribute('src');
+  if (!beforeUrl) throw new Error('no map tile URL was rendered');
+  const zoomFromUrl = (url) => new URL(url).pathname.split('/').filter(Boolean)[0];
+  const beforeZoom = zoomFromUrl(beforeUrl);
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.waitForFunction((zoom) => Array.from(document.querySelectorAll('.leaflet-tile')).some((tile) => {
+    const level = new URL(tile.src).pathname.split('/').filter(Boolean)[0];
+    return Number(level) === Number(zoom) + 1;
+  }), beforeZoom);
+  await page.getByRole('button', { name: 'Zoom out' }).click();
+  await page.waitForFunction((zoom) => Array.from(document.querySelectorAll('.leaflet-tile')).some((tile) => {
+    const level = new URL(tile.src).pathname.split('/').filter(Boolean)[0];
+    return level === zoom;
+  }), beforeZoom);
+});
+
+const usgsMatcher = /earthquake\.usgs\.gov\/fdsnws\/event\/1\/query/;
+const usgsHandler = (route) => route.fulfill({
+  status: 200,
+  contentType: 'application/json',
+  body: JSON.stringify({ type: 'FeatureCollection', features: [{ id: 'map-probe-1', properties: { time: Date.now(), mag: 5.4, place: 'North of Sumatra', tsunami: 0, url: 'https://earthquake.usgs.gov/earthquakes/eventpage/map-probe-1' }, geometry: { coordinates: [96, 3, 10] } }] }),
+});
+await page.route(usgsMatcher, usgsHandler);
+await check('earthquake map layer fetches and draws USGS events', async () => {
+  await page.goto(`${BASE}/map`, { waitUntil: 'networkidle' });
+  await page.getByRole('switch', { name: 'Show earthquake markers' }).click();
+  await page.waitForURL(/layer=earthquakes/);
+  await page.getByText(/1 USGS events shown/).waitFor();
+  await page.getByLabel('Magnitude 5.4 earthquake, North of Sumatra').waitFor();
+  await page.getByRole('switch', { name: 'Show earthquake markers' }).click();
+  await page.waitForURL(/\/map$/);
+});
+await page.unroute(usgsMatcher, usgsHandler);
+
+await check('reset all local data requires confirmation and can be cancelled', async () => {
+  await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Reset all local data' }).click();
+  await page.getByRole('dialog', { name: 'Reset all local data?' }).waitFor();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  const stored = await page.evaluate(() => window.localStorage.getItem('atlaspulse.saved-locations'));
+  if (!stored || !JSON.parse(stored).items.some((item) => item.label === 'Test Harbour')) throw new Error('cancelled reset changed saved data');
+});
+
+await check('settings reset defaults and clear search history affect only their state', async () => {
+  await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
+  await page.keyboard.press('Control+k');
+  await page.getByLabel('Search AtlasPulse').fill('currency');
+  await page.keyboard.press('Enter');
+  await page.waitForURL('**/currency');
+  await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
+  const recentKey = await page.evaluate(() => Object.keys(window.localStorage).find((key) => key === 'atlaspulse.recent-searches') ?? null);
+  if (!recentKey || !JSON.parse(await page.evaluate((key) => window.localStorage.getItem(key), recentKey) ?? '[]').length) {
+    throw new Error('command palette did not persist its recent search');
+  }
+  await page.getByRole('button', { name: 'Reset to defaults' }).click();
+  const preferences = await page.evaluate(() => JSON.parse(window.localStorage.getItem('atlaspulse.preferences') ?? '{}'));
+  if (preferences.distanceUnit !== 'km' || preferences.temperatureUnit !== 'celsius' || !preferences.showPhaseBadges || preferences.reducedData) {
+    throw new Error(`preference reset did not restore defaults: ${JSON.stringify(preferences)}`);
+  }
+  await page.getByRole('button', { name: 'Clear search history' }).click();
+  if (await page.evaluate((key) => window.localStorage.getItem(key), recentKey) !== null) throw new Error('clear search history left recent searches stored');
+  const saved = await page.evaluate(() => JSON.parse(window.localStorage.getItem('atlaspulse.saved-locations') ?? '{}'));
+  if (!saved.items?.some((item) => item.label === 'Test Harbour')) throw new Error('clearing search history changed saved locations');
+});
+
+await check('confirmed reset clears application preferences', async () => {
+  await page.getByRole('button', { name: 'Reset all local data' }).click();
+  await page.getByRole('button', { name: 'Reset local data' }).click();
+  await page.waitForTimeout(300);
+  const remaining = await page.evaluate(() => Object.keys(window.localStorage).filter((key) => key.startsWith('atlaspulse.')));
+  if (remaining.length) throw new Error(`application data remains: ${remaining.join(', ')}`);
 });
 
 // 11. Mobile navigation drawer opens and navigates.
@@ -284,7 +675,7 @@ for (const width of [375, 768, 1024, 1440]) {
   const probe = await browser.newContext({ viewport: { width, height: 900 } });
   const probePage = await probe.newPage();
   await probePage.goto(`${BASE}/air`, { waitUntil: 'networkidle' });
-  for (const [path] of [...NAV, ['/air', 'Air-quality explorer']]) {
+  for (const [path] of URLS) {
     await check(`no horizontal overflow ${width}px ${path}`, async () => {
       await probePage.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded' });
       await probePage.getByRole('heading', { level: 1 }).first().waitFor();

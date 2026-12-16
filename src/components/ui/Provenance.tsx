@@ -72,11 +72,12 @@ export function Metric({
   tone?: 'default' | 'accent' | 'warn' | 'danger';
   className?: string;
 }) {
-  const display =
-    value === null || value === undefined || value === '' || Number.isNaN(Number(value))
-      ? DASH
-      : String(value);
-  const unknown = display === DASH;
+  const unknown =
+    value === null ||
+    value === undefined ||
+    (typeof value === 'number' && !Number.isFinite(value)) ||
+    (typeof value === 'string' && value.trim() === '');
+  const display = unknown ? DASH : String(value);
   const toneClass =
     tone === 'accent'
       ? 'text-accent-strong'

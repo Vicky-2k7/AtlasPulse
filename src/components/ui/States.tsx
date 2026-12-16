@@ -116,13 +116,13 @@ export function ErrorState({
 }
 
 /**
- * The honest default state before a provider is wired in (Phase 3).
+ * An explicit setup state for a missing location, credential or provider.
  * It never shows sample numbers.
  */
 export function NotConnectedState({
   provider,
   feature,
-  phase = 'Phase 3',
+  phase = 'Setup required',
   note,
   className,
   compact = false,
@@ -145,9 +145,9 @@ export function NotConnectedState({
       <div className="mb-3 flex size-10 items-center justify-center rounded-md border border-accent/25 bg-accent-soft text-accent-strong">
         <PlugZap className="size-[18px]" aria-hidden />
       </div>
-      <p className="text-[13px] font-medium text-ink">{feature} source not connected</p>
+      <p className="text-[13px] font-medium text-ink">{feature} needs setup</p>
       <p className="mt-1 max-w-[46ch] text-[11.5px] leading-relaxed text-dim">
-        {note ?? `No fabricated data is shown. This panel becomes live when ${provider} is connected in ${phase}.`}
+        {note ?? `No data is shown until ${provider} is configured. ${phase} is required.`}
       </p>
       <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
         <Badge tone="neutral">{provider}</Badge>

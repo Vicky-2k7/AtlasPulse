@@ -9,7 +9,7 @@ import { cn } from '@/lib/cn';
 
 /**
  * Global search. It runs a debounced query against the local index (routes and
- * saved places) and states clearly that provider search is not connected yet.
+ * saved places); source-specific searches live on their relevant pages.
  * Mounted only while open, so each opening starts from a clean state.
  */
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -26,14 +26,58 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
 
   const searching = query.trim().length > 0 && query !== debounced;
   const results = useMemo(() => searchLocal(debounced, locations), [debounced, locations]);
   const showHint = debounced.trim().length === 0;
 
   useEffect(() => {
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
     const timer = window.setTimeout(() => inputRef.current?.focus(), 30);
-    return () => window.clearTimeout(timer);
+
+    const onDialogKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const focusable = Array.from(panel.querySelectorAll<HTMLElement>(
+        'input, button, select, textarea, [href], [tabindex]:not([tabindex="-1"])',
+      )).filter((element) => !element.hasAttribute('disabled'));
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) {
+        event.preventDefault();
+      } else if (!panel.contains(document.activeElement)) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', onDialogKeyDown);
+    return () => {
+      window.clearTimeout(timer);
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', onDialogKeyDown);
+      previouslyFocused?.focus();
+    };
   }, []);
 
   useEffect(() => {
@@ -68,8 +112,6 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         event.preventDefault();
         go(chosen);
       }
-    } else if (event.key === 'Escape') {
-      onClose();
     }
   };
 
@@ -77,6 +119,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     <div className="fixed inset-0 z-[60] flex items-start justify-center px-3 pt-[8vh] sm:pt-[12vh]">
       <div className="absolute inset-0 bg-black/65 ap-fade-in backdrop-blur-sm" onClick={onClose} aria-hidden />
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label="Global search"
@@ -92,7 +135,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             placeholder="Search pages and saved places"
             aria-label="Search AtlasPulse"
             aria-controls="global-search-results"
-            aria-activedescendant={results[active] ? `search-result-${active}` : undefined}
+            aria-activedescendant={!showHint && results[active] ? `search-result-${active}` : undefined}
             className="h-13 flex-1 bg-transparent py-4 text-[14px] text-ink placeholder:text-dim focus:outline-none"
             autoComplete="off"
             spellCheck={false}
@@ -139,8 +182,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                   Local index: pages and your saved places
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed text-dim">
-                  Country, city, news and place search connects in Phase 3. Until then, AtlasPulse does not
-                  pretend to search sources it cannot reach.
+                  Global search covers pages and saved places. Use the News page for publisher coverage and add a
+                  place through the geocoding search.
                 </p>
               </div>
             </div>
@@ -148,7 +191,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             <div className="px-4 py-10 text-center">
               <p className="text-[13px] font-medium text-ink">No local matches for “{debounced.trim()}”</p>
               <p className="mx-auto mt-1 max-w-[46ch] text-[11.5px] leading-relaxed text-dim">
-                Try a page name such as weather, currency or map. External sources are not connected in Phase 1.
+                Try a page name such as weather, currency or map. External feeds are searched on their own pages.
               </p>
             </div>
           ) : (

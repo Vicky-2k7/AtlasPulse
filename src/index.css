@@ -1,55 +1,60 @@
 @import 'tailwindcss';
 
 /* ------------------------------------------------------------------
-   AtlasPulse design tokens
-   Dark is the default. Light is a full re-map, not an inversion.
+   AtlasPulse design tokens — Global Intelligence Command Centre
+   Dark is the default: deep-space navy, cyan instrumentation, glass.
+   Light is a full re-map, not an inversion.
    ------------------------------------------------------------------ */
 :root,
 [data-theme='dark'] {
-  --ap-bg: #08090b;
-  --ap-elev: #0b0d10;
-  --ap-surface: #101317;
-  --ap-surface-2: #151920;
-  --ap-line: #1e232b;
-  --ap-line-strong: #2a313b;
-  --ap-ink: #e9edf3;
-  --ap-muted: #9aa4b2;
-  --ap-dim: #6d7683;
-  --ap-accent: #2dd4bf;
-  --ap-accent-strong: #5eead4;
-  --ap-accent-ink: #052e2b;
-  --ap-accent-soft: rgb(45 212 191 / 0.12);
-  --ap-ok: #3ddc97;
-  --ap-warn: #f0b429;
-  --ap-danger: #f2555a;
-  --ap-info: #7aa7ff;
-  --ap-shadow: 0 1px 0 rgb(255 255 255 / 0.03), 0 18px 40px -24px rgb(0 0 0 / 0.9);
-  --ap-grid: rgb(255 255 255 / 0.035);
-  --ap-glow: radial-gradient(60% 55% at 50% 0%, rgb(45 212 191 / 0.13), transparent 70%);
+  --ap-bg: #030812;
+  --ap-elev: #060f1e;
+  --ap-surface: rgb(8 21 40 / 0.62);
+  --ap-surface-2: rgb(15 36 63 / 0.72);
+  --ap-line: rgb(92 190 240 / 0.14);
+  --ap-line-strong: rgb(110 205 248 / 0.28);
+  --ap-ink: #e8f2ff;
+  --ap-muted: #9bb3cc;
+  --ap-dim: #65809c;
+  --ap-accent: #38d6f0;
+  --ap-accent-strong: #86ebff;
+  --ap-accent-ink: #02161f;
+  --ap-accent-soft: rgb(56 214 240 / 0.12);
+  --ap-ok: #3ee6a4;
+  --ap-warn: #f5b942;
+  --ap-danger: #ff6270;
+  --ap-info: #6ea8ff;
+  --ap-shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 22px 50px -30px rgb(0 0 0 / 0.9);
+  --ap-grid: rgb(120 200 255 / 0.035);
+  --ap-glow: radial-gradient(60% 55% at 50% 0%, rgb(56 214 240 / 0.12), transparent 70%);
+  --ap-glass-top: rgb(22 56 92 / 0.45);
+  --ap-glass-bottom: rgb(5 15 30 / 0.66);
   color-scheme: dark;
 }
 
 [data-theme='light'] {
-  --ap-bg: #f6f7f9;
+  --ap-bg: #f2f5f9;
   --ap-elev: #ffffff;
   --ap-surface: #ffffff;
-  --ap-surface-2: #f1f3f7;
-  --ap-line: #e2e6ec;
-  --ap-line-strong: #cbd3dd;
-  --ap-ink: #101419;
-  --ap-muted: #56606e;
-  --ap-dim: #858e9c;
-  --ap-accent: #0f766e;
-  --ap-accent-strong: #0d9488;
-  --ap-accent-ink: #f0fdfa;
-  --ap-accent-soft: rgb(13 148 136 / 0.1);
+  --ap-surface-2: #eef3f8;
+  --ap-line: #dbe3ec;
+  --ap-line-strong: #c3d0dd;
+  --ap-ink: #0c1724;
+  --ap-muted: #48596b;
+  --ap-dim: #7c8b9c;
+  --ap-accent: #0b7f97;
+  --ap-accent-strong: #096b80;
+  --ap-accent-ink: #f0fbff;
+  --ap-accent-soft: rgb(11 127 151 / 0.1);
   --ap-ok: #0f8a5f;
   --ap-warn: #a16207;
   --ap-danger: #c2262c;
   --ap-info: #2563eb;
-  --ap-shadow: 0 1px 2px rgb(16 20 25 / 0.04), 0 12px 32px -20px rgb(16 20 25 / 0.35);
-  --ap-grid: rgb(16 20 25 / 0.045);
-  --ap-glow: radial-gradient(60% 55% at 50% 0%, rgb(13 148 136 / 0.1), transparent 70%);
+  --ap-shadow: 0 1px 2px rgb(12 23 36 / 0.04), 0 12px 32px -20px rgb(12 23 36 / 0.3);
+  --ap-grid: rgb(12 23 36 / 0.045);
+  --ap-glow: radial-gradient(60% 55% at 50% 0%, rgb(11 127 151 / 0.08), transparent 70%);
+  --ap-glass-top: #ffffff;
+  --ap-glass-bottom: #ffffff;
   color-scheme: light;
 }
 
@@ -101,6 +106,7 @@
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'ss01';
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    min-height: 100dvh;
   }
 
   ::selection {
@@ -145,9 +151,19 @@
     *::before,
     *::after {
       animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.001ms !important;
     }
   }
+}
+
+[data-reduced-data='true'] *,
+[data-reduced-data='true'] *::before,
+[data-reduced-data='true'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+  transition-duration: 0.001ms !important;
 }
 
 @layer components {
@@ -168,7 +184,30 @@
   }
 
   .ap-hairline {
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  }
+
+  /* Translucent instrument panel used by every Card. */
+  .ap-glass {
+    background-image: linear-gradient(180deg, var(--ap-glass-top), var(--ap-glass-bottom));
+    -webkit-backdrop-filter: blur(16px) saturate(1.15);
+    backdrop-filter: blur(16px) saturate(1.15);
+    box-shadow: var(--ap-shadow);
+  }
+
+  [data-theme='light'] .ap-glass {
+    background-image: none;
+    background-color: var(--ap-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .ap-telemetry-label {
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ap-dim);
   }
 
   .ap-fade-in {
@@ -213,9 +252,287 @@
   }
 }
 
+@keyframes ap-drift {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: translate3d(1.5%, -1%, 0) scale(1.04);
+  }
+}
+
+@keyframes ap-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes ap-orbit {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -240;
+  }
+}
+
+@keyframes ap-pulse-ring {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+@keyframes ap-scan {
+  0% {
+    transform: translateY(-10%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.5;
+  }
+  85% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateY(110%);
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Global atmospheric backdrop
+   Fixed layers behind the app. Hidden in light theme.
+   ------------------------------------------------------------------ */
+.ap-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 50% -10%, rgb(14 44 84 / 0.55), transparent 60%),
+    radial-gradient(80% 70% at 85% 20%, rgb(28 42 110 / 0.32), transparent 65%),
+    linear-gradient(180deg, #040b18 0%, #030812 45%, #02060e 100%);
+}
+
+[data-theme='light'] .ap-backdrop {
+  display: none;
+}
+
+.ap-backdrop > * {
+  position: absolute;
+  inset: 0;
+}
+
+.ap-layer-stars {
+  mask-image: radial-gradient(90% 85% at 50% 40%, #000 55%, transparent 100%);
+  animation: ap-twinkle 9s ease-in-out infinite;
+}
+
+.ap-layer-nebula {
+  background:
+    radial-gradient(38% 34% at 18% 22%, rgb(30 94 190 / 0.26), transparent 70%),
+    radial-gradient(34% 30% at 82% 16%, rgb(58 60 190 / 0.2), transparent 70%),
+    radial-gradient(50% 40% at 50% 105%, rgb(22 128 190 / 0.3), transparent 70%);
+  animation: ap-drift 22s ease-in-out infinite;
+}
+
+.ap-layer-grid {
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgb(110 190 255 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(110 190 255 / 0.045) 1px, transparent 1px);
+  background-size: 88px 88px;
+  mask-image: radial-gradient(100% 80% at 50% 0%, #000 10%, transparent 80%);
+  opacity: 0.7;
+}
+
+/* Earth-from-orbit limb: a curved horizon of light low in the frame. */
+.ap-layer-earth {
+  top: auto;
+  bottom: -118vw;
+  left: 50%;
+  width: 190vw;
+  height: 190vw;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side at 50% 50%, #061525 0%, #0a2a4a 62%, #135a8a 84%, #2fa7d8 96%, #8fe6ff 100%);
+  box-shadow:
+    0 -2px 40px rgb(72 208 255 / 0.4),
+    0 -30px 140px rgb(38 150 240 / 0.28);
+  opacity: 0.55;
+  mask-image: linear-gradient(to bottom, #000 0%, #000 18%, transparent 30%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 22%, transparent 34%);
+}
+.ap-layer-earth::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    repeating-linear-gradient(90deg, rgb(140 225 255 / 0.12) 0 1px, transparent 1px 90px),
+    repeating-linear-gradient(0deg, rgb(140 225 255 / 0.1) 0 1px, transparent 1px 70px);
+  mask-image: radial-gradient(closest-side, transparent 78%, #000 97%);
+  -webkit-mask-image: radial-gradient(closest-side, transparent 78%, #000 97%);
+}
+
+.ap-layer-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.ap-layer-motif {
+  transition: opacity 600ms ease;
+}
+
+/* Page-specific atmosphere: only opacity and tint change, system stays unified. */
+[data-atmosphere='dashboard'] .ap-layer-orbits {
+  opacity: 0.95;
+}
+[data-atmosphere='dashboard'] .ap-layer-earth {
+  opacity: 0.5;
+}
+[data-atmosphere='news'] .ap-layer-network {
+  opacity: 1;
+}
+[data-atmosphere='news'] .ap-layer-orbits {
+  opacity: 0.25;
+}
+[data-atmosphere='weather'] .ap-layer-earth {
+  opacity: 0.2;
+}
+[data-atmosphere='weather'] .ap-layer-contours {
+  opacity: 0.9;
+}
+[data-atmosphere='currency'] .ap-layer-network {
+  opacity: 0.5;
+}
+[data-atmosphere='currency'] .ap-layer-grid {
+  opacity: 1;
+}
+[data-atmosphere='earthquakes'] .ap-layer-seismic {
+  opacity: 1;
+}
+[data-atmosphere='earthquakes'] .ap-layer-earth {
+  opacity: 0.24;
+}
+[data-atmosphere='map'] .ap-layer-contours {
+  opacity: 1;
+}
+[data-atmosphere='map'] .ap-layer-orbits {
+  opacity: 0.3;
+}
+[data-atmosphere='countries'] .ap-layer-network {
+  opacity: 0.7;
+}
+[data-atmosphere='countries'] .ap-layer-orbits {
+  opacity: 0.5;
+}
+[data-atmosphere='air'] .ap-layer-contours {
+  opacity: 0.7;
+}
+[data-atmosphere='air'] .ap-layer-earth {
+  opacity: 0.26;
+}
+[data-atmosphere='space'] .ap-layer-nebula {
+  opacity: 1;
+  background:
+    radial-gradient(40% 36% at 22% 20%, rgb(84 60 200 / 0.32), transparent 70%),
+    radial-gradient(34% 30% at 80% 24%, rgb(30 104 200 / 0.3), transparent 70%),
+    radial-gradient(50% 40% at 50% 108%, rgb(70 50 160 / 0.24), transparent 70%);
+}
+[data-atmosphere='space'] .ap-layer-earth {
+  opacity: 0.12;
+}
+[data-atmosphere='space'] .ap-layer-stars {
+  opacity: 1;
+}
+[data-atmosphere='landing'] .ap-layer-earth {
+  opacity: 0.62;
+}
+
+/* Route tints: one atmosphere system, different light. */
+[data-atmosphere='earthquakes'] .ap-layer-nebula {
+  background:
+    radial-gradient(40% 34% at 20% 22%, rgb(120 64 120 / 0.24), transparent 70%),
+    radial-gradient(46% 42% at 62% 88%, rgb(190 96 48 / 0.24), transparent 70%),
+    radial-gradient(40% 34% at 86% 16%, rgb(40 70 160 / 0.2), transparent 70%);
+}
+[data-atmosphere='currency'] .ap-layer-nebula {
+  background:
+    radial-gradient(40% 36% at 22% 20%, rgb(30 100 180 / 0.26), transparent 70%),
+    radial-gradient(38% 34% at 82% 30%, rgb(180 140 50 / 0.14), transparent 70%),
+    radial-gradient(50% 40% at 50% 104%, rgb(24 120 170 / 0.24), transparent 70%);
+}
+[data-atmosphere='air'] .ap-layer-nebula {
+  background:
+    radial-gradient(40% 36% at 22% 20%, rgb(24 120 140 / 0.28), transparent 70%),
+    radial-gradient(40% 34% at 82% 24%, rgb(60 150 100 / 0.18), transparent 70%),
+    radial-gradient(52% 40% at 50% 104%, rgb(28 150 130 / 0.26), transparent 70%);
+}
+[data-atmosphere='weather'] .ap-layer-nebula {
+  background:
+    radial-gradient(42% 36% at 20% 24%, rgb(36 96 170 / 0.3), transparent 70%),
+    radial-gradient(40% 34% at 80% 18%, rgb(72 136 190 / 0.22), transparent 70%),
+    radial-gradient(54% 42% at 50% 104%, rgb(44 140 200 / 0.28), transparent 70%);
+}
+[data-atmosphere='map'] .ap-layer-nebula,
+[data-atmosphere='countries'] .ap-layer-nebula {
+  background:
+    radial-gradient(40% 36% at 20% 22%, rgb(20 110 170 / 0.28), transparent 70%),
+    radial-gradient(38% 34% at 82% 20%, rgb(60 184 170 / 0.16), transparent 70%),
+    radial-gradient(52% 40% at 50% 104%, rgb(28 130 190 / 0.26), transparent 70%);
+}
+
+.ap-layer-orbits,
+.ap-layer-network,
+.ap-layer-contours,
+.ap-layer-seismic,
+.ap-layer-stars {
+  opacity: 0.55;
+}
+
+.ap-orbit-dash {
+  stroke-dasharray: 10 230;
+  animation: ap-orbit 14s linear infinite;
+}
+.ap-orbit-dash-slow {
+  stroke-dasharray: 6 200;
+  animation: ap-orbit 22s linear infinite reverse;
+}
+
+.ap-seismic-line {
+  stroke-dasharray: 1400;
+  stroke-dashoffset: 0;
+  animation: ap-seismic-draw 12s ease-in-out infinite alternate;
+}
+@keyframes ap-seismic-draw {
+  from {
+    stroke-dashoffset: 1400;
+    opacity: 0.35;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 0.9;
+  }
+}
+
 /* Leaflet: fit the shell and the theme */
 .leaflet-container {
-  background: var(--ap-surface-2);
+  background: #061224;
   font-family: var(--font-sans);
   font-size: 12px;
 }
@@ -229,7 +546,7 @@
 }
 .leaflet-bar,
 .leaflet-control-zoom a {
-  background: var(--ap-surface) !important;
+  background: var(--ap-elev) !important;
   color: var(--ap-ink) !important;
   border-color: var(--ap-line) !important;
 }
@@ -240,5 +557,5 @@
   box-shadow: var(--ap-shadow);
 }
 [data-theme='dark'] .leaflet-tile-pane {
-  filter: invert(1) hue-rotate(180deg) brightness(1.14) contrast(0.84) saturate(0.5);
+  filter: invert(1) hue-rotate(180deg) brightness(1.1) contrast(0.86) saturate(0.55);
 }

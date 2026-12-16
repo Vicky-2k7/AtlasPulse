@@ -8,11 +8,13 @@ const sections: LegalSection[] = [
       <>
         <p>
           AtlasPulse presents public information from third-party providers: weather, news, currency reference
-          rates, earthquakes, air quality, country data, maps and space imagery. AtlasPulse does not create this
-          data and does not guarantee its accuracy.
+          rates, earthquakes, maps and space imagery. Weather, news, reference rates, earthquakes and NASA APOD
+          are connected in this prototype. Country data, air-quality measurements and AI answers are not
+          configured. AtlasPulse does not create provider data or guarantee its accuracy.
         </p>
         <p>
-          This build is a pre-release preview. Features shown as not connected will be added in later phases.
+          This build is a pre-release preview. A not-configured feature is unavailable; no delivery date is
+          promised.
         </p>
       </>
     ),
@@ -83,8 +85,8 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          Accounts arrive in Phase 2. You are responsible for activity under your account and for keeping your
-          sign-in method secure. AtlasPulse may suspend an account that abuses the service or its providers.
+          This prototype has no user accounts or sign-in. Account terms will be added if an account service is
+          implemented.
         </p>
       </>
     ),
@@ -125,7 +127,7 @@ export function Terms() {
       eyebrow="Legal · Terms"
       title="Terms of service"
       description="The rules for using AtlasPulse, and the limits of the data it presents."
-      updated="13 December 2026"
+      updated="14 December 2026"
       notice="Draft for a pre-launch build. Legal review is required before launch."
       sections={sections}
     />

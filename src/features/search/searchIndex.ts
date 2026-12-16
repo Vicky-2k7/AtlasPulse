@@ -21,8 +21,8 @@ function score(text: string, query: string): number {
 }
 
 /**
- * Phase 1 search covers what exists locally: routes, and places the user saved
- * on this device. Provider search (countries, cities, news) arrives in Phase 3.
+ * Global search covers routes and saved places. External data search stays on
+ * its relevant page; saved-place creation uses the separate geocoder.
  */
 export function searchLocal(query: string, savedLocations: SavedLocation[]): SearchResult[] {
   const q = query.trim().toLowerCase();

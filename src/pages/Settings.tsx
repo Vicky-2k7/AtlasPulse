@@ -3,22 +3,28 @@ import { Database, Monitor, Moon, SlidersHorizontal, Sun, Trash2, Wrench } from 
 import { Badge } from '@/components/ui/Badge';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
+import { Dialog } from '@/components/ui/Dialog';
 import { Page, PageHeader } from '@/components/ui/Page';
 import { Segmented } from '@/components/ui/Tabs';
 import { Switch } from '@/components/ui/Switch';
 import { usePreferences } from '@/features/preferences/usePreferences';
 import { useSavedLocations } from '@/features/saved/useSavedLocations';
 import { useRecentSearches } from '@/features/search/useRecentSearches';
-import { useWidgetLayout } from '@/features/dashboard/widgets';
 import { useTheme, type ThemeChoice } from '@/theme/ThemeProvider';
 import { STORAGE_KEYS, removeKey } from '@/lib/storage';
+import { useState } from 'react';
 
 export function Settings() {
+  const [confirmReset, setConfirmReset] = useState(false);
   const { theme, setTheme, resolved } = useTheme();
   const { preferences, update, reset } = usePreferences();
   const { locations } = useSavedLocations();
   const { recent, clear } = useRecentSearches();
-  const { reset: resetLayout } = useWidgetLayout();
+
+  const resetLocalData = () => {
+    Object.values(STORAGE_KEYS).forEach(removeKey);
+    window.location.reload();
+  };
 
   return (
     <Page className="space-y-5">
@@ -71,14 +77,14 @@ export function Settings() {
             <Switch
               checked={preferences.showPhaseBadges}
               onChange={(value) => update('showPhaseBadges', value)}
-              label="Show build-phase badges"
-              description="Marks panels that connect in a later phase. Turn off for a cleaner screen."
+              label="Show widget status labels"
+              description="Shows each personal dashboard widget’s live, local or setup status."
             />
           </div>
         </Card>
 
         <Card>
-          <CardHeader title="Units" subtitle="Used by weather and distance labels" />
+          <CardHeader title="Units" subtitle="Temperature and earthquake depth" />
           <div className="space-y-4 p-4">
             <div>
               <div className="mb-2 text-[11.5px] text-muted">Temperature</div>
@@ -108,7 +114,7 @@ export function Settings() {
               checked={preferences.reducedData}
               onChange={(value) => update('reducedData', value)}
               label="Reduce animated detail"
-              description="Limits shimmer and motion. Prefers the system setting when it is on."
+              description="Turns off shimmer and short transitions throughout the app."
             />
             <Button variant="ghost" size="sm" onClick={reset}>
               Reset to defaults
@@ -146,14 +152,7 @@ export function Settings() {
             <Button
               variant="danger"
               size="sm"
-              onClick={() => {
-                resetLayout();
-                reset();
-                removeKey(STORAGE_KEYS.theme);
-                removeKey(STORAGE_KEYS.savedLocations);
-                clear();
-                window.location.reload();
-              }}
+              onClick={() => setConfirmReset(true)}
             >
               Reset all local data
             </Button>
@@ -176,11 +175,26 @@ export function Settings() {
               </Link>
             </div>
             <div className="rounded border border-line bg-surface-2/60 px-3 py-2 text-[10.5px] text-dim">
-              Build: v0.3.0 · Phase 1 · React 19 · Vite 8 · Tailwind 4
+              Build: v0.3.0 · Provider preview · React 19 · Vite 8 · Tailwind 4
             </div>
           </div>
         </Card>
       </div>
+
+      <Dialog
+        open={confirmReset}
+        onClose={() => setConfirmReset(false)}
+        title="Reset all local data?"
+        description="This clears saved locations, search history, dashboard layout, theme and preferences from this browser. This action cannot be undone."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirmReset(false)}>Cancel</Button>
+            <Button variant="danger" onClick={resetLocalData}>Reset local data</Button>
+          </>
+        }
+      >
+        <p className="text-[11.5px] leading-relaxed text-muted">Your browser will reload with the default settings after the stored data is cleared.</p>
+      </Dialog>
     </Page>
   );
 }

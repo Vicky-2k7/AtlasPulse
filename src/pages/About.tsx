@@ -11,7 +11,7 @@ interface ProviderRow {
   purpose: string;
   auth: string;
   limit: string;
-  status: 'verified' | 'needs key' | 'degraded';
+  status: 'connected' | 'requires key';
   note: string;
   link: string;
 }
@@ -19,82 +19,90 @@ interface ProviderRow {
 const PROVIDERS: ProviderRow[] = [
   {
     provider: 'Open-Meteo',
-    purpose: 'Weather and air quality',
+    purpose: 'Weather and place search',
     auth: 'No key',
-    limit: '10k/day · non-commercial',
-    status: 'verified',
-    note: 'Forecast endpoint answered 200 on 2026-12-13',
+    limit: 'Free tier is non-commercial',
+    status: 'connected',
+    note: 'Forecast and explicit place search are implemented',
     link: 'https://open-meteo.com/',
   },
   {
     provider: 'GDELT',
     purpose: 'Global news discovery',
     auth: 'No key',
-    limit: '1 request / 5 s',
-    status: 'degraded',
-    note: 'Article list answered 429; context feed answered 200',
+    limit: '5 s spacing per tab',
+    status: 'connected',
+    note: 'Context feed search is implemented; availability varies',
     link: 'https://www.gdeltproject.org/',
   },
   {
     provider: 'Frankfurter',
     purpose: 'Daily reference rates',
     auth: 'No key',
-    limit: 'Not published',
-    status: 'verified',
-    note: 'Rates, single rate and history answered 200',
+    limit: 'Daily reference data',
+    status: 'connected',
+    note: 'Rates are blended across official sources; contributing keys are available in the data',
     link: 'https://frankfurter.dev/',
   },
   {
     provider: 'USGS',
     purpose: 'Earthquake catalogue',
     auth: 'No key',
-    limit: 'Query caps apply',
-    status: 'verified',
-    note: 'GeoJSON query answered 200',
+    limit: 'Up to 500 records/request',
+    status: 'connected',
+    note: 'Validated catalogue, event filters and map layer are implemented',
     link: 'https://earthquake.usgs.gov/fdsnws/event/1/',
   },
   {
     provider: 'REST Countries',
     purpose: 'Country profiles',
     auth: 'Key required',
-    limit: '1,000 requests / month',
-    status: 'needs key',
-    note: 'v3.1 retired; v5 requires a bearer key',
+    limit: 'v5 server credential required',
+    status: 'requires key',
+    note: 'Not connected; verify current quota and terms before setup',
     link: 'https://restcountries.com/',
   },
   {
     provider: 'NASA',
     purpose: 'Astronomy picture of the day',
     auth: 'No key for APOD feed',
-    limit: '1,000/hour with key',
-    status: 'verified',
-    note: 'WordPress APOD feed answered 200; legacy endpoint returned 503',
-    link: 'https://api.nasa.gov/',
+    limit: 'APOD WordPress feed needs no key',
+    status: 'connected',
+    note: 'Date lookup is implemented; entry credit and official link are shown',
+    link: 'https://science.nasa.gov/solar-system/what-is-apod/',
   },
   {
     provider: 'OpenAQ',
     purpose: 'Air-quality measurements',
     auth: 'Key required',
-    limit: '60/min · 2,000/hour',
-    status: 'needs key',
-    note: 'Answered 401 without a key, as documented',
+    limit: 'Server credential required',
+    status: 'requires key',
+    note: 'Not connected; coverage and dataset licences vary',
     link: 'https://openaq.org/',
   },
   {
-    provider: 'OpenStreetMap · Nominatim',
-    purpose: 'Map tiles and geocoding',
+    provider: 'OpenStreetMap',
+    purpose: 'Map tiles',
     auth: 'No key',
-    limit: '1 request / second (geocoding)',
-    status: 'verified',
-    note: 'Nominatim answered 200 with a User-Agent and Referer',
+    limit: 'Public tile policy applies',
+    status: 'connected',
+    note: 'Tile attribution is visible; use a suitable provider for production',
     link: 'https://www.openstreetmap.org/copyright',
+  },
+  {
+    provider: 'Open-Meteo geocoding',
+    purpose: 'City and place-name lookup',
+    auth: 'No key',
+    limit: 'Cached for 24 h',
+    status: 'connected',
+    note: 'Called only after explicit place search; results are selected before saving',
+    link: 'https://open-meteo.com/en/docs/geocoding-api',
   },
 ];
 
 const statusTone = {
-  verified: 'ok',
-  'needs key': 'warn',
-  degraded: 'danger',
+  connected: 'ok',
+  'requires key': 'warn',
 } as const;
 
 const columns: Column<ProviderRow>[] = [
@@ -115,10 +123,10 @@ const columns: Column<ProviderRow>[] = [
   },
   { key: 'purpose', header: 'Purpose', render: (row) => row.purpose },
   { key: 'auth', header: 'Auth', render: (row) => row.auth },
-  { key: 'limit', header: 'Limit', render: (row) => <span className="ap-numeric text-[10.5px]">{row.limit}</span> },
+  { key: 'limit', header: 'Usage / requirement', render: (row) => <span className="text-[10.5px]">{row.limit}</span> },
   {
     key: 'status',
-    header: 'Check, 2026-12-13',
+    header: 'Integration state',
     render: (row) => (
       <div className="flex max-w-[240px] flex-col items-start gap-1">
         <Badge tone={statusTone[row.status]} dot>
@@ -141,11 +149,11 @@ export function About() {
           </>
         }
         title="About AtlasPulse and its sources"
-        description="A single surface for verified public data. This page registers every provider, its limits, its licence and the result of the last check, so you can judge the data for yourself."
+      description="A single surface for public data. This register shows each integration's setup state and important source notes; it is not a live provider-health monitor or a legal clearance."
         meta={
           <>
-            <Badge tone="neutral">v0.3.0 · Phase 1</Badge>
-            <Badge tone="accent">8 providers planned</Badge>
+        <Badge tone="neutral">v0.3.0 · Local prototype</Badge>
+            <Badge tone="accent">5 public feeds integrated</Badge>
           </>
         }
       />
@@ -155,12 +163,12 @@ export function About() {
           {
             icon: ShieldCheck,
             title: 'Data honesty',
-            body: 'A missing source is shown as missing. There is no sample data anywhere in the product surface.',
+            body: 'A missing source is shown as missing. Sample values appear only in the labelled developer gallery.',
           },
           {
             icon: CircleCheck,
-            title: 'Verified, not assumed',
-            body: 'Every provider was called with curl before it entered the plan. Results are dated on this page.',
+            title: 'Validated, not assumed',
+            body: 'Connected sources are checked at runtime. This static integration register does not promise live provider uptime.',
           },
           {
             icon: CircleSlash,
@@ -178,10 +186,10 @@ export function About() {
 
       <Section
         title="Provider register"
-        description="Live state is shown in the app as providers are connected in Phase 3."
+        description="Dated provider probes confirm endpoint behavior, not current uptime. Each data page shows its own live response state and freshness."
       >
         <Card className="overflow-hidden">
-          <CardHeader title="Sources" subtitle="Auth, limits and last check" />
+          <CardHeader title="Sources" subtitle="Authentication, integration state and usage notes" />
           <DataTable columns={columns} rows={PROVIDERS} rowKey={(row) => row.provider} caption="Provider register" />
         </Card>
       </Section>
@@ -190,14 +198,14 @@ export function About() {
         <Section title="Attribution and licences">
           <Card className="divide-y divide-line">
             {[
-              ['Open-Meteo', 'Weather data by Open-Meteo.com · CC BY 4.0'],
+              ['Open-Meteo', 'Weather data by Open-Meteo.com · attribution required; free tier is non-commercial'],
               ['OpenStreetMap', '© OpenStreetMap contributors · ODbL 1.0'],
-              ['USGS', 'Public domain, US Government'],
-              ['NASA', 'NASA media, credited per entry'],
+              ['USGS', 'Most USGS-authored material is public domain; third-party content may differ'],
+              ['NASA', 'Credits and rights vary by APOD entry'],
               ['GDELT', 'Articles remain the property of their publishers'],
-              ['Frankfurter', 'Rates sourced from the European Central Bank'],
-              ['REST Countries', 'Open data, attribution requested'],
-              ['OpenAQ', 'Open data from public monitoring networks'],
+              ['Frankfurter', 'Daily blended official-source rates; underlying sources keep their own reuse terms'],
+              ['REST Countries', 'Review the current v5 terms before release'],
+              ['OpenAQ', 'Source datasets carry their own licences and attribution requirements'],
             ].map(([name, credit]) => (
               <div key={name} className="flex flex-col gap-0.5 px-4 py-2.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                 <span className="text-[11.5px] text-ink">{name}</span>
@@ -210,13 +218,12 @@ export function About() {
         <Section title="Build and roadmap">
           <Card className="divide-y divide-line">
             {[
-              ['Phase 1', 'Frontend foundation · current', 'ok'],
-              ['Phase 2', 'Backend, database, accounts', 'pending'],
-              ['Phase 3', 'Provider integrations', 'pending'],
-              ['Phase 4', 'AI intelligence', 'pending'],
-              ['Phase 5', 'Personalisation', 'pending'],
-              ['Phase 6', 'Security and testing', 'pending'],
-              ['Phase 7', 'Deployment', 'pending'],
+              ['Frontend foundation', 'Routes, shell, local preferences', 'ok'],
+              ['Public data feeds', 'Weather, news, rates, earthquakes, NASA', 'ok'],
+              ['Place search and map layer', 'Open-Meteo geocoding and USGS overlay', 'ok'],
+              ['Credentialed providers', 'REST Countries and OpenAQ server keys', 'pending'],
+              ['Assistant and accounts', 'Secure model and identity services', 'pending'],
+              ['Release readiness', 'Provider terms, testing and deployment setup', 'pending'],
             ].map(([phase, label, state]) => (
               <div key={phase} className="flex items-center justify-between gap-3 px-4 py-2.5">
                 <div>
@@ -224,7 +231,7 @@ export function About() {
                   <div className="text-[10.5px] text-dim">{label}</div>
                 </div>
                 <Badge tone={state === 'ok' ? 'accent' : 'neutral'} dot={state === 'ok'}>
-                  {state === 'ok' ? 'In progress' : 'Queued'}
+                  {state === 'ok' ? 'Implemented' : 'Not configured'}
                 </Badge>
               </div>
             ))}
@@ -247,12 +254,12 @@ export function About() {
         <CardHeader title="Known limitations in this build" />
         <ul className="grid gap-2 p-4 text-[11.5px] leading-relaxed text-muted sm:grid-cols-2">
           {[
-            'No provider is connected; panels show explicit not-connected states.',
-            'Accounts and server storage do not exist yet.',
+            'Public source requests run from the browser; no server proxy or account service is configured.',
+            'REST Countries v5 and OpenAQ require secure server-side keys.',
             'Saved places and preferences are stored only in this browser.',
-            'The AI assistant cannot answer.',
-            'Country data is empty until the v5 key is supplied.',
-            'Map overlays for earthquakes, weather and air quality are disabled.',
+            'The assistant cannot answer until a server-side model is configured.',
+            'Country search is unavailable until the v5 key and secure route are configured.',
+            'The map has a USGS earthquake layer; weather and air-quality overlays are not implemented.',
             'The product name and domain are not cleared for trademark use.',
             'Open-Meteo free tier is non-commercial only.',
           ].map((limitation) => (
