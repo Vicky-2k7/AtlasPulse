@@ -12,12 +12,12 @@ export function useRecentSearches() {
   const remember = useCallback((query: string) => {
     const trimmed = query.trim();
     if (trimmed.length < 2) return;
-    setRecent((current) => {
-      const next = [trimmed, ...current.filter((item) => item.toLowerCase() !== trimmed.toLowerCase())].slice(0, MAX);
-      writeJSON(STORAGE_KEYS.recentSearches, next);
-      return next;
-    });
-  }, []);
+    // Persist synchronously with the current list: the palette unmounts right
+    // after navigation, so a state updater must not own the side effect.
+    const next = [trimmed, ...recent.filter((item) => item.toLowerCase() !== trimmed.toLowerCase())].slice(0, MAX);
+    writeJSON(STORAGE_KEYS.recentSearches, next);
+    setRecent(next);
+  }, [recent]);
 
   const clear = useCallback(() => {
     setRecent([]);

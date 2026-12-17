@@ -24,6 +24,8 @@ export interface ProviderResponse<T> {
   fetchedAt: Date;
   stale: boolean;
   warning?: string;
+  /** True when the payload came from the built-in demo dataset, not a provider. */
+  demo?: boolean;
 }
 
 interface CacheEntry {

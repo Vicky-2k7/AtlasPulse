@@ -188,7 +188,7 @@ export function WorldMap() {
               {showEarthquakes && quakes.data?.length ? <p className="text-[10.5px] text-muted">{quakes.data.length} USGS events shown. Marker size reflects magnitude.</p> : null}
             </div>
             <CardFooter>
-              <SourceMeta provider="USGS FDSN event API" fetchedAt={showEarthquakes ? quakes.fetchedAt : null} stale={quakes.stale} showIcon={false} note={showEarthquakes ? '5 min memory cache' : 'Layer off'} />
+              <SourceMeta provider="USGS FDSN event API" fetchedAt={showEarthquakes ? quakes.fetchedAt : null} stale={quakes.stale} demo={quakes.demo} showIcon={false} note={showEarthquakes ? (quakes.demo ? 'demo dataset' : '5 min memory cache') : 'Layer off'} />
               <span className="text-[10px] text-dim">Amber markers · teal markers are saved places</span>
             </CardFooter>
           </Card>

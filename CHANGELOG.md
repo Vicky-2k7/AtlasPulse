@@ -1,5 +1,44 @@
 # Changelog
 
+## [Unreleased] — 2026-12-17 — Functional audit, Demo Mode and AtlasPulse Intelligence
+
+### Added
+- Offline Demo Mode: `Settings → Offline demo mode`, stored preference, global banner, demo badges and
+  source labels. Deterministic demo datasets for weather, currency, news, earthquakes, APOD, place
+  search, countries and air quality (`src/features/demo/`). Demo country explorer and demo air view.
+- AtlasPulse Intelligence assistant and Daily Briefing (`src/features/intelligence/`): provider-independent
+  boundary with a deterministic demo engine (no model call) and an optional live server endpoint
+  (`VITE_INTELLIGENCE_ENDPOINT`). Facts, sources, interpretation and disclaimer are shown separately.
+- Optional server runtime `server/worker.mjs`: `/api/health`, `/api/countries`, `/api/air`,
+  `/api/intelligence`, `/api/briefing`, JSON 404/405, SPA fallback and server-only secrets.
+- Static hosting fallback files: `public/_redirects`, `public/api-404.json`, `netlify.toml`, `vercel.json`.
+- `.env.example` with public and server-only variable names (placeholders only).
+- Tests for globe projection, demo datasets, intelligence engine and APOD media resolution.
+- Audit documentation `docs/AUDIT_REPORT.md`, updated README, environment, deployment, integration,
+  testing, status and limitations documents.
+- `scripts/capture-audit.mjs` and 14 audit screenshots in `docs/screenshots/audit/`.
+
+### Changed
+- NASA APOD provider resolves real media from the WordPress feed (`hdurl`, video source, `og:image`)
+  instead of treating `url` as an image; space page renders image, video, embed or a labelled fallback.
+- Globe flies to a selected place or earthquake, places the label beside the marker, uses a corrected
+  Australia/Sydney polygon and exposes testable projection helpers.
+- Weather page shows local time for the selected place; air-quality timestamps are parsed correctly.
+- Documentation now distinguishes implemented, tested, demo-only and credential-dependent functionality.
+
+### Fixed
+- Command palette Enter before the search debounce now opens the top match.
+- Recent-search history persists synchronously and survives closing the palette.
+- Saved-location duplicate prevention with a clear message.
+- Assistant page horizontal overflow at 375 px.
+- Browser suite fixtures for GDELT, NASA APOD, media and map timing; no console errors remain in the suite.
+
+### Verification
+- Typecheck pass; ESLint 0 errors / 0 warnings; 94 tests in 14 files pass; production build pass.
+- Browser suite: 161 of 161 checks pass, 0 console errors.
+- Worker module checked locally with a fake static-assets binding; no real host deployment was verified.
+- See [TESTING.md](TESTING.md) and [docs/AUDIT_REPORT.md](docs/AUDIT_REPORT.md) for limits.
+
 ## [Unreleased] — 2026-12-14 — Functional data integration and audit
 
 ### Added
@@ -13,8 +52,6 @@
 ### Changed
 - Dashboards use connected provider data and expose per-source states; unavailable credentialed
   providers remain explicitly unconfigured.
-- Country search, OpenAQ measurements and assistant responses are labelled unavailable until a secure
-  server integration and required credentials are configured.
 
 ### Fixed
 - Strict currency amount parsing, news result count formatting, destructive-reset confirmation,
@@ -22,7 +59,7 @@
 - Weather condition labels rendering as empty metrics and NASA's HTML-wrapped credits displaying as raw markup.
 
 ### Verification
-- See [TESTING.md](TESTING.md) for the final branch checks and limits. Live public-provider checks
+- See [TESTING.md](TESTING.md) for the branch checks and limits. Live public-provider checks
   demonstrate availability at probe time only; they do not guarantee future uptime or commercial rights.
 
 ## [0.3.0] — 2026-12-13 — Usability and visual pass (still Phase 1)

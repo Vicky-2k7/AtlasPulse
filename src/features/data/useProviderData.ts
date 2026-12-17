@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ProviderError, type ProviderResponse } from '@/features/data/client';
+import { DEMO_MODE_EVENT } from '@/features/demo/mode';
 
 export type ProviderResourceStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -8,6 +9,7 @@ export interface ProviderResource<T> {
   data: T | null;
   fetchedAt: Date | null;
   stale: boolean;
+  demo: boolean;
   warning: string | null;
   error: ProviderError | null;
   refresh: () => void;
@@ -31,9 +33,17 @@ export function useProviderData<T>(
     data: null,
     fetchedAt: null,
     stale: false,
+    demo: false,
     warning: null,
     error: null,
   });
+
+  // Switching between live and demo mode invalidates every visible resource.
+  useEffect(() => {
+    const onModeChange = () => setRefreshVersion((version) => version + 1);
+    window.addEventListener(DEMO_MODE_EVENT, onModeChange);
+    return () => window.removeEventListener(DEMO_MODE_EVENT, onModeChange);
+  }, []);
 
   useEffect(() => {
     if (!key) {
@@ -51,6 +61,7 @@ export function useProviderData<T>(
           data: response.data,
           fetchedAt: response.fetchedAt,
           stale: response.stale,
+          demo: response.demo ?? false,
           warning: response.warning ?? null,
           error: null,
         });
@@ -62,7 +73,7 @@ export function useProviderData<T>(
             ? cause
             : new ProviderError('UPSTREAM_ERROR', 'Data provider', 'The request failed. Please retry.');
         if (error.code === 'ABORTED') return;
-        setSnapshot({ key, refreshVersion, status: 'error', data: null, fetchedAt: null, stale: false, warning: null, error });
+        setSnapshot({ key, refreshVersion, status: 'error', data: null, fetchedAt: null, stale: false, demo: false, warning: null, error });
       },
     );
 
@@ -72,6 +83,6 @@ export function useProviderData<T>(
   const refresh = useCallback(() => setRefreshVersion((version) => version + 1), []);
   const visibleSnapshot: Omit<ProviderResource<T>, 'refresh'> = snapshot.key === key && snapshot.refreshVersion === refreshVersion
     ? snapshot
-    : { status: key ? 'loading' : 'idle', data: null, fetchedAt: null, stale: false, warning: null, error: null };
+    : { status: key ? 'loading' : 'idle', data: null, fetchedAt: null, stale: false, demo: false, warning: null, error: null };
   return { ...visibleSnapshot, refresh };
 }

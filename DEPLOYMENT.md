@@ -1,72 +1,69 @@
 # Deployment
 
-## 1. Environments
+Updated 2026-12-17.
 
-| Environment | Purpose | URL |
-| --- | --- | --- |
-| Local | Development, Wrangler/workerd | `http://127.0.0.1:8787` (worker), Vite on `http://127.0.0.1:5173` |
-| Preview | Checks on the real runtime | Sites preview URL |
-| Production | Public | Custom domain, once verified |
+## 1. Current state
 
-Preview and production have separate D1 databases and separate secret values. Never test destructive flows against production.
+No hosting account is connected in this repository, and no deployment has been made. The only host-specific artefact in the workspace is `.freebuff/project-id`, which belongs to the Freebuff Sites workspace and is git-ignored.
 
-## 2. Build and deploy shape
+The intended runtime from [ARCHITECTURE.md](ARCHITECTURE.md) is a Cloudflare Worker style runtime (Freebuff Sites). `server/worker.mjs` implements that runtime style without dependencies. Because no host is configured, no hosting behaviour was verified on a real host; only file contents and local module-level checks were done.
 
-- `npm run build` produces `dist/` (static SPA assets) and the Worker bundle.
-- The Worker serves `env.ASSETS.fetch(request)` for static files and Hono routes for `/api/*`.
-- Deploy uses a Sites manifest: entrypoint, `compatibilityDate`, modules, `assetsDirectory`, `spa: true`.
-- No secrets and no source maps in the upload.
-- One Cloud Run style cron is **not** available. Refresh happens on request with `ctx.waitUntil`.
+## 2. Configuration files and which target they apply to
 
-## 3. First deploy steps (Phase 7)
+| File | Applies to | Purpose | Verification status |
+| --- | --- | --- | --- |
+| `server/worker.mjs` | Freebuff Sites / Cloudflare Worker style runtime (intended target) | Serves built assets, SPA fallback, JSON API routes, health, server-side secrets | Module invoked locally with fake `ASSETS`; not run on a real host |
+| `public/_redirects` (built to `dist/_redirects`) | Static hosting on Netlify or Cloudflare Pages | `/api/*` → `/api-404.json` 404; every other path → `/index.html` 200 | File present in `dist/`; not deployed |
+| `netlify.toml` | Netlify (optional alternative) | Build command, publish directory, the same redirects and security headers | Not deployed |
+| `vercel.json` | Vercel (optional alternative) | Filesystem first, `/api/*` → `/api-404.json` 404, other paths → `/index.html`, security headers | Not deployed |
+| `public/api-404.json` | Static hosts | JSON body for unknown API paths | Served from `dist/`; not deployed |
 
-1. `sites create` → keep the site id in the workspace (not in `.freebuff/project-id`).
-2. `sites_setup add_storage` with `DB` (D1). Add `FILES` (R2) only if a real need appears.
-3. `sites_setup enable_auth` with the local Worker origin; install `@freebuff/auth`; follow its `AGENTS.md`.
-4. Run migrations against the local D1 first, then preview.
-5. Deploy to preview. Keep published = false until checks pass.
-6. Add secrets in Sites → Secrets (preview and production separately).
-7. Verify routes, sign-in, one private write, and one provider call per feature.
-8. Publish preview, then production, only with the user's approval.
+If the project is deployed to Freebuff Sites, `server/worker.mjs` is the configuration that applies. If it is deployed as a static build to Netlify or Cloudflare Pages, `public/_redirects` (in `dist/`) applies; `netlify.toml` adds headers on Netlify. `vercel.json` applies only to Vercel. The three static-host files are alternatives, not a combined setup. Static hosts do not run `/api/health`, `/api/countries`, `/api/air`, `/api/intelligence` or `/api/briefing`; those routes need the worker or a separate API. Unknown `/api/*` paths return JSON 404 on every listed configuration.
 
-## 4. Checks after a deploy
+## 3. Build
 
-- Response headers on `/`, `/api/health`, a static asset.
-- `GET /api/health` lists each provider as `ok`, `degraded` or `not_configured`.
-- One live call per provider, with the `fetchedAt` shown in the UI.
-- Signed-out private route returns 401 in the browser.
-- Full sign-in, reload, sign-out.
-- Two accounts, no shared data.
-- Console clean on every route.
+```bash
+npm install
+npm run build
+```
 
-## 5. Domain
+Output is `dist/`: `index.html`, `assets/`, `logo.svg`, `demo-apod.svg`, `api-404.json` and `_redirects`. No secrets are compiled into the bundle: only `VITE_*` public settings are present. The worker file is deployed separately as the runtime entry point; `dist/` contains only static assets.
 
-**Verified 2026-12-13:**
+Vite preview (`npm run preview`) is a local static preview and does not apply the hosting redirect rules. Do not use it to claim hosting fallback works.
 
-| Domain | Status | Evidence |
-| --- | --- | --- |
-| `atlaspulse.app` | **Registered by a third party** | RDAP record from `pubapi.registry.google`; nameservers `algin.ns.cloudflare.com`, `irma.ns.cloudflare.com` |
-| `atlaspulse.com` | **Registered and in use** | RDAP from Verisign; A record `76.76.21.21` (Vercel). The business "Atlas Pulse" (atlaspulse.com) does investment research and model portfolios |
-| `atlaspulse.net`, `atlaspulse.org`, `atlaspulse.xyz`, `pulseatlas.app` | Registered | RDAP |
-| `getatlaspulse.com`, `atlaspulse.dev`, `atlaspulse.world` | No RDAP record found — **probably free, not proven** | Absence of a record is not proof. Confirm at a registrar before relying on it |
+## 4. Worker routes (`server/worker.mjs`)
 
-**Trademark note.** "Atlas Pulse" is used by an investment research business at atlaspulse.com. This is a real conflict risk for a product that shows financial reference rates. I cannot give legal clearance; a trademark attorney must check relevant classes. Do not invest in branding before that check.
+- `GET /api/health` — 200 JSON with per-provider configuration status; never returns secret values.
+- `GET /api/countries` — needs `RESTCOUNTRIES_API_KEY`; returns 503 `NOT_CONFIGURED` without it, 405 for other methods.
+- `GET /api/air?lat=&lon=&radius=` — validates coordinates (400 on bad input), needs `OPENAQ_API_KEY`; 503 without it.
+- `POST /api/intelligence` and `POST /api/briefing` — need `INTELLIGENCE_API_URL`, `INTELLIGENCE_API_KEY` and `INTELLIGENCE_MODEL`; return 503 `NOT_CONFIGURED` otherwise. The server collects public facts (GDELT, USGS, Frankfurter, NASA APOD), asks an OpenAI-compatible model for JSON, validates the shape and drops unknown source ids. No model was called during the audit.
+- Unknown `/api/*` — JSON 404 `{"error":"NOT_FOUND",...}`.
+- Other GET paths — static asset if present; otherwise `index.html` for app routes; a missing path with a file extension returns 404. Requests without an `ASSETS` binding return JSON 500 `NOT_CONFIGURED`.
 
-Recommendation:
-1. Do not promise `atlaspulse.app`.
-2. Keep the domain fully configurable (`APP_ORIGIN`, `VITE_APP_ORIGIN`).
-3. Ship the first release on the Sites URL.
-4. Pick a name that passes a clearance check before buying a domain. Candidates to check with a registrar and an attorney: `atlaspulse.dev`, `getatlaspulse.com`, or a distinct new name.
+## 5. Environment and secrets
 
-Custom domain wiring (when a domain exists): add the domain in Sites, set the DNS record Sites returns, wait for the certificate, then set `APP_ORIGIN` and `VITE_APP_ORIGIN` to the new origin and update the sign-in callback if the provider requires it.
+Public browser variables are listed in [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md): `VITE_TILE_URL`, `VITE_TILE_ATTRIBUTION`, `VITE_INTELLIGENCE_ENDPOINT`.
 
-## 6. Rollback
+Server-only variables belong in the host's secret store: `RESTCOUNTRIES_API_KEY`, `OPENAQ_API_KEY`, `INTELLIGENCE_API_URL`, `INTELLIGENCE_API_KEY`, `INTELLIGENCE_MODEL` (plus optional `RESTCOUNTRIES_BASE_URL`, `OPENAQ_BASE_URL`). Never prefix them with `VITE_`.
 
-- Deploy a previous build (the manifest is reproducible from git).
-- D1 migrations are forward-only and additive. No destructive migration without a backup and the user's approval.
-- If a provider is misbehaving, its feature flag (`FEATURE_<PROVIDER>=off`) hides the widget and the health check reports `disabled`.
+For live AtlasPulse Intelligence on a static host with the worker, set the build-time `VITE_INTELLIGENCE_ENDPOINT` to the worker URL ending in `/api/intelligence` (for example `https://your-worker.example.workers.dev/api/intelligence`) so the browser can reach the server route.
 
-## 7. Backups
+## 6. Checks to run after a real deploy
 
-- `wrangler d1 export` before each migration in preview and production.
-- Keep the export outside the repo.
+- `GET /` and a direct request to `/dashboard` and `/settings` return 200 `index.html` (not a host 404).
+- A static asset returns 200; a missing file returns 404.
+- `GET /api/health` returns 200 and reports providers as configured/not configured.
+- `GET /api/does-not-exist` returns 404 with `content-type: application/json` and an error body.
+- `POST` to `/api/intelligence` without server model secrets returns 503 `NOT_CONFIGURED` and the browser shows Demo Mode.
+- Security headers from the platform config are present on document, asset and API responses.
+- No secret string appears in `dist/` or a response body.
+- Console is clean on every route.
+
+## 7. Rollback
+
+- Keep the built artefact and previous commit available; redeploy the previous build if needed.
+- The worker has no database migrations and no persistent storage, so rollback is a file/deploy replacement only.
+
+## 8. Domain and name
+
+Earlier checks on 2026-12-13 found `atlaspulse.app` registered by a third party and `atlaspulse.com` registered and used by an investment research business. No domain is included in this repository and no DNS is configured. Treat the name as uncleared for trademark use; get legal advice before branding or buying a domain.

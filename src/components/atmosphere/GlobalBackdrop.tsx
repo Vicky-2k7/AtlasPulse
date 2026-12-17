@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 
 /** Route → atmosphere key. Unknown routes and account pages use the base sky. */
-export function atmosphereFor(pathname: string): string {
+function atmosphereFor(pathname: string): string {
   if (pathname === '/') return 'landing';
   const first = pathname.split('/')[1] ?? '';
   if (first === 'dashboard' || first === 'my-dashboard') return 'dashboard';

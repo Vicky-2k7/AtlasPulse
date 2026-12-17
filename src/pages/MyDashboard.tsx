@@ -9,6 +9,9 @@ import { Switch } from '@/components/ui/Switch';
 import { Metric } from '@/components/ui/Provenance';
 import { WIDGETS, useWidgetLayout, widgetById } from '@/features/dashboard/widgets';
 import { useDashboardData } from '@/features/dashboard/useDashboardData';
+import { DailyBriefing } from '@/features/intelligence/DailyBriefing';
+import { usePreferences } from '@/features/preferences/usePreferences';
+import { demoAirQuality } from '@/features/demo/demoData';
 import { hasCoordinates, useSavedLocations } from '@/features/saved/useSavedLocations';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { weatherCodeLabel } from '@/lib/weather';
@@ -24,6 +27,7 @@ function stateFor(status: 'idle' | 'loading' | 'ready' | 'error', hasData = true
 
 export function MyDashboard() {
   const { layout, toggleHidden, move, reset } = useWidgetLayout();
+  const { preferences } = usePreferences();
   const { locations, selectedId, defaultId } = useSavedLocations();
   const [customising, setCustomising] = useState(false);
   const activePlace = locations.find((place) => place.id === selectedId)
@@ -33,6 +37,9 @@ export function MyDashboard() {
     ? { latitude: activePlace.latitude, longitude: activePlace.longitude }
     : null;
   const data = useDashboardData(coordinates);
+  const demoAir = preferences.demoMode && coordinates
+    ? demoAirQuality(coordinates.latitude, coordinates.longitude)
+    : null;
 
   const visible = layout.order
     .map((id) => widgetById(id))
@@ -44,7 +51,7 @@ export function MyDashboard() {
       const current = data.weather.data?.current;
       const units = data.weather.data?.current_units;
       return (
-        <WidgetBlock key={widget.id} widget={widget} route={route} state={stateFor(data.weather.status, Boolean(current))} fetchedAt={data.weather.fetchedAt} stale={data.weather.stale} onRetry={data.weather.refresh} notConfiguredNote={`Add coordinates to ${activePlace?.label ?? 'a saved place'} to request weather.`}>
+        <WidgetBlock key={widget.id} widget={widget} route={route} state={stateFor(data.weather.status, Boolean(current))} fetchedAt={data.weather.fetchedAt} stale={data.weather.stale} demo={data.weather.demo} onRetry={data.weather.refresh} notConfiguredNote={`Add coordinates to ${activePlace?.label ?? 'a saved place'} to request weather.`}>
           {current ? <div className="grid grid-cols-2 gap-3 p-4"><Metric label="Temperature" value={formatNumber(current.temperature_2m, 1)} unit={units?.temperature_2m} hint={activePlace?.label ?? 'Selected place'} /><Metric label="Conditions" value={weatherCodeLabel(current.weather_code)} hint={`WMO ${current.weather_code}`} /><Metric label="Humidity" value={current.relative_humidity_2m} unit="%" /><Metric label="Wind" value={current.wind_speed_10m} unit={units?.wind_speed_10m ?? 'km/h'} /></div> : null}
         </WidgetBlock>
       );
@@ -52,22 +59,22 @@ export function MyDashboard() {
     if (widget.id === 'quakes') {
       const events = data.quakes.data ?? [];
       return (
-        <WidgetBlock key={widget.id} widget={widget} route={route} state={stateFor(data.quakes.status, events.length > 0)} fetchedAt={data.quakes.fetchedAt} stale={data.quakes.stale} onRetry={data.quakes.refresh}>
+        <WidgetBlock key={widget.id} widget={widget} route={route} state={stateFor(data.quakes.status, events.length > 0)} fetchedAt={data.quakes.fetchedAt} stale={data.quakes.stale} demo={data.quakes.demo} onRetry={data.quakes.refresh}>
           <ul className="divide-y divide-line">{events.slice(0, 3).map((event) => <li key={event.id} className="flex items-start gap-2 px-4 py-2.5"><Badge tone="warn">M {event.magnitude.toFixed(1)}</Badge><div className="min-w-0"><span className="block truncate text-[11.5px] text-ink">{event.place}</span><time className="text-[10px] text-dim">{formatDateTime(event.time, 'UTC')} UTC</time></div></li>)}</ul>
         </WidgetBlock>
       );
     }
     if (widget.id === 'currency') {
       const quote = data.currency.data;
-      return <WidgetBlock key={widget.id} widget={widget} route={route} state={stateFor(data.currency.status, Boolean(quote))} fetchedAt={data.currency.fetchedAt} stale={data.currency.stale} onRetry={data.currency.refresh}>{quote ? <div className="p-4"><p className="ap-numeric text-[17px] text-ink">1 {quote.base} = {formatNumber(quote.rate, 5)} {quote.quote}</p><p className="mt-1 text-[10px] text-dim">Reference rate dated {quote.date}</p></div> : null}</WidgetBlock>;
+      return <WidgetBlock key={widget.id} widget={widget} route={route} state={stateFor(data.currency.status, Boolean(quote))} fetchedAt={data.currency.fetchedAt} stale={data.currency.stale} demo={data.currency.demo} onRetry={data.currency.refresh}>{quote ? <div className="p-4"><p className="ap-numeric text-[17px] text-ink">1 {quote.base} = {formatNumber(quote.rate, 5)} {quote.quote}</p><p className="mt-1 text-[10px] text-dim">Reference rate dated {quote.date}</p></div> : null}</WidgetBlock>;
     }
     if (widget.id === 'news') {
       const articles = data.news.data ?? [];
-      return <WidgetBlock key={widget.id} widget={widget} route={route} state={stateFor(data.news.status, articles.length > 0)} fetchedAt={data.news.fetchedAt} stale={data.news.stale} onRetry={data.news.refresh}><ul className="divide-y divide-line">{articles.slice(0, 3).map((article) => <li key={article.url} className="px-4 py-2.5"><a href={article.url} target="_blank" rel="noreferrer" className="block text-[11.5px] leading-snug text-ink hover:text-accent-strong">{article.title}</a><span className="mt-1 block text-[10px] text-dim">{article.domain}</span></li>)}</ul></WidgetBlock>;
+      return <WidgetBlock key={widget.id} widget={widget} route={route} state={stateFor(data.news.status, articles.length > 0)} fetchedAt={data.news.fetchedAt} stale={data.news.stale} demo={data.news.demo} onRetry={data.news.refresh}><ul className="divide-y divide-line">{articles.slice(0, 3).map((article) => <li key={article.url} className="px-4 py-2.5"><a href={article.url} target="_blank" rel="noreferrer" className="block text-[11.5px] leading-snug text-ink hover:text-accent-strong">{article.title}</a><span className="mt-1 block text-[10px] text-dim">{article.domain}</span></li>)}</ul></WidgetBlock>;
     }
     if (widget.id === 'space') {
       const picture = data.space.data;
-      return <WidgetBlock key={widget.id} widget={widget} route={route} state={stateFor(data.space.status, Boolean(picture))} fetchedAt={data.space.fetchedAt} stale={data.space.stale} onRetry={data.space.refresh}>{picture ? <div className="p-4"><p className="text-[12px] font-medium text-ink">{picture.title}</p><p className="mt-1 text-[10px] text-dim">{picture.date}{picture.credit ? ` · ${picture.credit}` : ''}</p><a href={picture.permalink} target="_blank" rel="noreferrer" className="mt-2 inline-block text-[10.5px] text-accent-strong">Open NASA entry</a></div> : null}</WidgetBlock>;
+      return <WidgetBlock key={widget.id} widget={widget} route={route} state={stateFor(data.space.status, Boolean(picture))} fetchedAt={data.space.fetchedAt} stale={data.space.stale} demo={data.space.demo} onRetry={data.space.refresh}>{picture ? <div className="p-4"><p className="text-[12px] font-medium text-ink">{picture.title}</p><p className="mt-1 text-[10px] text-dim">{picture.date}{picture.credit ? ` · ${picture.credit}` : ''}</p><a href={picture.permalink} target="_blank" rel="noreferrer" className="mt-2 inline-block text-[10.5px] text-accent-strong">Open NASA entry</a></div> : null}</WidgetBlock>;
     }
     if (widget.id === 'map') {
       return <WidgetBlock key={widget.id} widget={widget} route="/map" state="ready" footer={<span className="text-[10px] text-dim">{locations.length} saved places</span>}><div className="p-4 text-[11px] text-muted">The interactive map shows saved coordinates and can load the USGS earthquake layer.</div></WidgetBlock>;
@@ -75,9 +82,26 @@ export function MyDashboard() {
     if (widget.id === 'saved') {
       return <WidgetBlock key={widget.id} widget={widget} route="/saved" state={locations.length ? 'ready' : 'empty'} showSource={false}><ul className="divide-y divide-line">{locations.slice(0, 3).map((place) => <li key={place.id} className="px-4 py-2 text-[11.5px] text-ink">{place.label}<span className="ml-2 text-[10px] text-dim">{hasCoordinates(place) ? `${place.latitude.toFixed(2)}, ${place.longitude.toFixed(2)}` : 'Coordinates not set'}</span></li>)}</ul></WidgetBlock>;
     }
-    const provider = widget.id === 'air' ? 'OpenAQ measurements require a server-side API key, which is not configured.' : 'The assistant needs a server-side model credential and a grounded response service.';
+    if (widget.id === 'briefing') {
+      return (
+        <WidgetBlock key={widget.id} widget={widget} route={route} state="ready" showSource={false}>
+          <DailyBriefing compact />
+        </WidgetBlock>
+      );
+    }
+    if (demoAir) {
+      return (
+        <WidgetBlock key={widget.id} widget={widget} route={route} state="ready" showSource={false}>
+          <div className="grid grid-cols-2 gap-3 p-4">
+            <Metric label="PM2.5" value={demoAir.pm25} unit="µg/m³" hint={demoAir.station} />
+            <Metric label="PM10" value={demoAir.pm10} unit="µg/m³" hint={`${demoAir.distanceKm} km away`} />
+          </div>
+        </WidgetBlock>
+      );
+    }
+    const provider = 'OpenAQ measurements require a server-side API key, which is not configured.';
     return <WidgetBlock key={widget.id} widget={widget} route={route} state="not_configured" notConfiguredNote={provider} />;
-  }, [activePlace?.label, data, locations]);
+  }, [activePlace?.label, data, locations, demoAir]);
 
   return (
     <Page className="space-y-6">

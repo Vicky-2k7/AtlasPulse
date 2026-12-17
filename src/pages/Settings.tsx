@@ -123,6 +123,24 @@ export function Settings() {
         </Card>
 
         <Card>
+          <CardHeader title="Data mode" subtitle="Live feeds or offline demo data" />
+          <div className="space-y-3 p-4">
+            <Switch
+              checked={preferences.demoMode}
+              onChange={(value) => update('demoMode', value)}
+              label="Offline demo mode"
+              description="Use the built-in sample dataset for every page. No external API is called and all sample data is labelled."
+            />
+            <p className="text-[11px] leading-relaxed text-dim">
+              Turn this on to demonstrate AtlasPulse without network access or API keys. Turn it off to use the live public providers again.
+            </p>
+            <Badge tone={preferences.demoMode ? 'accent' : 'ok'} dot>
+              {preferences.demoMode ? 'Demo mode is on' : 'Live mode'}
+            </Badge>
+          </div>
+        </Card>
+
+        <Card>
           <CardHeader title="Local data" subtitle="Everything stored in this browser" icon={<Database className="size-[15px]" aria-hidden />} />
           <ul className="divide-y divide-line">
             {[

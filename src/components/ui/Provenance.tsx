@@ -12,6 +12,7 @@ export function SourceMeta({
   provider,
   fetchedAt,
   stale = false,
+  demo = false,
   note,
   className,
   showIcon = true,
@@ -19,6 +20,7 @@ export function SourceMeta({
   provider: string;
   fetchedAt?: Date | number | null;
   stale?: boolean;
+  demo?: boolean;
   note?: string;
   className?: string;
   showIcon?: boolean;
@@ -49,6 +51,11 @@ export function SourceMeta({
       {stale ? (
         <Badge tone="warn" dot className="py-0">
           Stale
+        </Badge>
+      ) : null}
+      {demo ? (
+        <Badge tone="accent" dot className="py-0">
+          Demo
         </Badge>
       ) : null}
       {note ? <span className="text-dim/90">{note}</span> : null}

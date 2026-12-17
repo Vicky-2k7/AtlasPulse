@@ -75,8 +75,8 @@ export function News() {
     setInputError(null);
   };
 
-  const searchStatus = news.status === 'ready' ? (news.stale ? 'Stale results' : 'Connected') : news.status === 'error' ? 'Source error' : 'Loading';
-  const searchTone = news.status === 'ready' ? (news.stale ? 'warn' : 'ok') : news.status === 'error' ? 'danger' : 'warn';
+  const searchStatus = news.status === 'ready' ? (news.demo ? 'Demo data' : news.stale ? 'Stale results' : 'Connected') : news.status === 'error' ? 'Source error' : 'Loading';
+  const searchTone = news.status === 'ready' ? (news.demo ? 'accent' : news.stale ? 'warn' : 'ok') : news.status === 'error' ? 'danger' : 'warn';
 
   return (
     <Page className="space-y-5">
@@ -185,7 +185,7 @@ export function News() {
             ))}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5">
-            <SourceMeta provider="GDELT Context 2.0" fetchedAt={news.fetchedAt} stale={news.stale} note="10 min memory cache" />
+            <SourceMeta provider="GDELT Context 2.0" fetchedAt={news.fetchedAt} stale={news.stale} demo={news.demo} note={news.demo ? 'built-in demo dataset' : '10 min memory cache'} />
             <span className="text-[10.5px] text-dim">Discovery by GDELT Project · matching sentences only</span>
           </div>
         </Card>

@@ -86,7 +86,7 @@ export function Currency() {
     setError(null);
   };
 
-  const rateStatus = from === to ? 'Same currency' : rate.status === 'ready' ? (rate.stale ? 'Stale rate' : 'Rate available') : rate.status === 'error' ? 'Source error' : 'Loading rate';
+  const rateStatus = from === to ? 'Same currency' : rate.status === 'ready' ? (rate.demo ? 'Demo rate' : rate.stale ? 'Stale rate' : 'Rate available') : rate.status === 'error' ? 'Source error' : 'Loading rate';
   const resultValue = from === to ? parsed : rate.data && parsed !== null ? parsed * rate.data.rate : null;
   const historyPoints = (history.data ?? []).map((item) => item.rate);
   const historyLabels = (history.data ?? []).map((item) => item.date.slice(5));
@@ -105,9 +105,10 @@ export function Currency() {
         meta={
           <>
             <Badge tone="neutral">Frankfurter</Badge>
-            <Badge tone={rate.status === 'ready' ? (rate.stale ? 'warn' : 'ok') : rate.status === 'error' ? 'danger' : 'warn'} dot>
+            <Badge tone={rate.status === 'ready' ? (rate.demo ? 'accent' : rate.stale ? 'warn' : 'ok') : rate.status === 'error' ? 'danger' : 'warn'} dot>
               {rateStatus}
             </Badge>
+            {rate.demo ? <Badge tone="accent" dot>Demo dataset</Badge> : null}
             <span className="text-[10.5px] text-dim">Daily blended reference rates · official providers listed below</span>
           </>
         }
@@ -206,7 +207,7 @@ export function Currency() {
             </p>
           </div>
           <div className="border-t border-line px-4 py-2.5">
-            <SourceMeta provider="Frankfurter v2" fetchedAt={rate.fetchedAt} stale={rate.stale} note="blended official-source rate · contributors below" />
+            <SourceMeta provider="Frankfurter v2" fetchedAt={rate.fetchedAt} stale={rate.stale} demo={rate.demo} note={rate.demo ? 'built-in demo dataset' : 'blended official-source rate · contributors below'} />
           </div>
         </Card>
 
@@ -267,6 +268,7 @@ export function Currency() {
             state={history.status === 'loading' ? 'loading' : history.error ? 'error' : historyPoints.length ? 'ready' : 'empty'}
             provider="Frankfurter"
             fetchedAt={history.fetchedAt}
+            demo={history.demo}
             height={210}
             onRetry={history.refresh}
           >
@@ -288,7 +290,7 @@ export function Currency() {
               {table.status === 'ready' && table.data?.length === 0 ? <EmptyState title="No rates returned" description="Frankfurter returned no reference rates for this base currency." /> : null}
             </div>
             <div className="border-t border-line px-4 py-2.5">
-              <SourceMeta provider="Frankfurter" fetchedAt={table.fetchedAt} stale={table.stale} note="6 h memory cache" />
+              <SourceMeta provider="Frankfurter" fetchedAt={table.fetchedAt} stale={table.stale} demo={table.demo} note={table.demo ? 'built-in demo dataset' : '6 h memory cache'} />
             </div>
           </Card>
         </div>

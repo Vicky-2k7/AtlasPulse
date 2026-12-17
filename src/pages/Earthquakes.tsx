@@ -91,9 +91,10 @@ export function Earthquakes() {
         meta={
           <>
             <Badge tone="neutral">USGS FDSN event API</Badge>
-            <Badge tone={quakes.status === 'ready' ? (quakes.stale ? 'warn' : 'ok') : quakes.error ? 'danger' : 'warn'} dot>
-              {quakes.status === 'ready' ? (quakes.stale ? 'Stale data' : 'Connected') : quakes.error ? 'Source error' : 'Loading'}
+            <Badge tone={quakes.status === 'ready' ? (quakes.demo ? 'accent' : quakes.stale ? 'warn' : 'ok') : quakes.error ? 'danger' : 'warn'} dot>
+              {quakes.status === 'ready' ? (quakes.demo ? 'Demo data' : quakes.stale ? 'Stale data' : 'Connected') : quakes.error ? 'Source error' : 'Loading'}
             </Badge>
+            {quakes.demo ? <Badge tone="accent" dot>Demo dataset</Badge> : null}
             <span className="text-[10.5px] text-dim">No key required · 5 min memory cache</span>
           </>
         }
@@ -188,7 +189,7 @@ export function Earthquakes() {
             {filteredEvents.length > 100 ? `Showing the first 100 of ${filteredEvents.length} matching events. ` : ''}
             Every event links to its USGS record. No event is added unless USGS published it.
           </div>
-          <div className="border-t border-line px-4 py-2.5"><SourceMeta provider="USGS FDSN event API" fetchedAt={quakes.fetchedAt} stale={quakes.stale} note="5 min memory cache" /></div>
+          <div className="border-t border-line px-4 py-2.5"><SourceMeta provider="USGS FDSN event API" fetchedAt={quakes.fetchedAt} stale={quakes.stale} demo={quakes.demo} note={quakes.demo ? 'built-in demo dataset' : '5 min memory cache'} /></div>
         </Card>
 
         <div className="space-y-4">
@@ -198,6 +199,7 @@ export function Earthquakes() {
             state={panelState}
             provider="USGS"
             fetchedAt={quakes.fetchedAt}
+            demo={quakes.demo}
             height={190}
             onRetry={quakes.refresh}
           >

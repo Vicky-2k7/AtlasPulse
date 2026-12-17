@@ -19,6 +19,7 @@ export function WidgetBlock({
   footer,
   fetchedAt = null,
   stale = false,
+  demo = false,
   onRetry,
   notConfiguredNote,
   route,
@@ -31,6 +32,7 @@ export function WidgetBlock({
   footer?: ReactNode;
   fetchedAt?: Date | number | null;
   stale?: boolean;
+  demo?: boolean;
   onRetry?: () => void;
   notConfiguredNote?: string;
   route?: string;
@@ -74,7 +76,7 @@ export function WidgetBlock({
       </div>
       <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2">
         {showSource ? (
-          <SourceMeta provider={widget.provider} fetchedAt={fetchedAt} stale={stale} showIcon={false} />
+          <SourceMeta provider={widget.provider} fetchedAt={fetchedAt} stale={stale} demo={demo} showIcon={false} />
         ) : (
           <span className="text-[10.5px] text-dim">Local to this device</span>
         )}

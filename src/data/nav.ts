@@ -121,11 +121,11 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       {
         to: '/assistant',
-        label: 'AI assistant',
-        description: 'Ask about the data on this platform',
+        label: 'AtlasPulse Intelligence',
+        description: 'Grounded answers from platform data, with sources',
         icon: Sparkles,
-        keywords: ['ai', 'summary', 'briefing', 'explain', 'ask', 'model'],
-        badge: 'Setup needed',
+        keywords: ['ai', 'summary', 'briefing', 'explain', 'ask', 'model', 'assistant'],
+        badge: 'Demo',
       },
     ],
   },

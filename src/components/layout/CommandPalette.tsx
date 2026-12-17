@@ -107,7 +107,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       event.preventDefault();
       setActive((current) => Math.max(current - 1, 0));
     } else if (event.key === 'Enter') {
-      const chosen = results[active];
+      // Enter before the debounce settles should still open the top match.
+      const chosen = results[active] ?? (query.trim().length > 0 ? searchLocal(query, locations)[0] : undefined);
       if (chosen) {
         event.preventDefault();
         go(chosen);

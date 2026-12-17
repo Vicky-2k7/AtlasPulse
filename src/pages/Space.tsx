@@ -7,6 +7,7 @@ import { Field, Input } from '@/components/ui/Field';
 import { Page, PageHeader } from '@/components/ui/Page';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States';
 import { SourceMeta } from '@/components/ui/Provenance';
+import { ApodMedia } from '@/components/space/ApodMedia';
 import { getApod } from '@/features/data/providers';
 import { useProviderData } from '@/features/data/useProviderData';
 
@@ -38,8 +39,9 @@ export function Space() {
           <>
             <Badge tone="neutral">NASA APOD</Badge>
             <Badge tone={apod.status === 'ready' ? (apod.stale ? 'warn' : 'ok') : apod.error ? 'danger' : 'warn'} dot>
-              {apod.status === 'ready' ? (apod.stale ? 'Stale data' : 'Connected') : apod.error ? 'Source error' : 'Loading'}
+              {apod.status === 'ready' ? (apod.demo ? 'Demo data' : apod.stale ? 'Stale data' : 'Connected') : apod.error ? 'Source error' : 'Loading'}
             </Badge>
+            {apod.demo ? <Badge tone="accent" dot>Demo dataset</Badge> : null}
             <span className="text-[10.5px] text-dim">NASA APOD WordPress feed · no API key required</span>
           </>
         }
@@ -74,21 +76,13 @@ export function Space() {
             subtitle={submittedDate}
             action={<Badge tone={record?.mediaType === 'image' ? 'ok' : 'neutral'} dot>{record?.mediaType ?? (apod.status === 'loading' ? 'Loading' : 'No media')}</Badge>}
           />
-          <div className="relative flex aspect-[16/10] items-center justify-center border-b border-line bg-surface-2">
-            {record?.mediaType === 'image' && record.url ? (
-              <a href={record.permalink} target="_blank" rel="noreferrer" className="absolute inset-0">
-                <img src={record.url} alt={record.alt || record.title} className="size-full object-contain" loading="lazy" />
-              </a>
-            ) : apod.status === 'loading' ? (
+          <div className="relative flex aspect-[16/10] items-center justify-center overflow-hidden border-b border-line bg-surface-2">
+            {apod.status === 'loading' ? (
               <LoadingState label={`Fetching NASA APOD for ${submittedDate}`} rows={4} />
             ) : apod.error ? (
               <ErrorState code={apod.error.code} description={apod.error.message} onRetry={apod.refresh} />
             ) : record ? (
-              <div className="relative flex flex-col items-center gap-2 px-5 text-center">
-                <div className="flex size-11 items-center justify-center rounded-md border border-line bg-elev text-dim"><ImageOff className="size-5" aria-hidden /></div>
-                <p className="text-[12.5px] font-medium text-muted">This APOD is {record.mediaType}</p>
-                <a href={record.permalink} target="_blank" rel="noreferrer" className="text-[11px] text-accent-strong hover:text-accent">Open the official NASA entry</a>
-              </div>
+              <ApodMedia record={record} />
             ) : (
               <EmptyState icon={<ImageOff className="size-5" aria-hidden />} title="No APOD entry returned" description="NASA returned no media for this date." />
             )}
@@ -105,7 +99,7 @@ export function Space() {
             {apod.warning ? <p className="rounded-md border border-warn/30 bg-warn/10 px-3 py-2 text-[11px] text-warn">Showing cached APOD data: {apod.warning}</p> : null}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5">
-            <SourceMeta provider="NASA APOD" fetchedAt={apod.fetchedAt} stale={apod.stale} note="3 h memory cache" />
+            <SourceMeta provider="NASA APOD" fetchedAt={apod.fetchedAt} stale={apod.stale} demo={apod.demo} note={apod.demo ? 'built-in demo dataset' : '3 h memory cache'} />
             <span className="inline-flex items-center gap-1.5 text-[10.5px] text-dim">
               <ExternalLink className="size-3" aria-hidden />
               {record ? <a href={record.permalink} target="_blank" rel="noreferrer" className="text-accent-strong hover:text-accent">Official APOD entry</a> : 'Official permalink unavailable'}
@@ -138,7 +132,7 @@ export function Space() {
               NASA APOD entries may include third-party material. AtlasPulse preserves supplied credit and
               copyright fields, links to the official page for each entry and does not re-host media.
             </div>
-            <div className="border-t border-line px-4 py-2.5"><SourceMeta provider="NASA APOD WordPress feed" fetchedAt={apod.fetchedAt} stale={apod.stale} /></div>
+            <div className="border-t border-line px-4 py-2.5"><SourceMeta provider="NASA APOD WordPress feed" fetchedAt={apod.fetchedAt} stale={apod.stale} demo={apod.demo} /></div>
           </Card>
         </div>
       </div>

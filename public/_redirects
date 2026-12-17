@@ -1,0 +1,4 @@
+# SPA fallback for Netlify and Cloudflare Pages.
+# Missing API routes return an API error instead of the app shell.
+/api/* /api-404.json 404
+/* /index.html 200

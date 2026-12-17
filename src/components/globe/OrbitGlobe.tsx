@@ -4,43 +4,9 @@ import type { EarthquakeEvent } from '@/features/data/providers';
 import type { SavedLocation } from '@/features/saved/useSavedLocations';
 import { cn } from '@/lib/cn';
 import { LAND_DOTS } from '@/components/globe/landDots';
+import { project, shortestDelta, wrapLon } from '@/components/globe/projection';
 
-const RAD = Math.PI / 180;
 const TAU = Math.PI * 2;
-
-interface Projected {
-  x: number;
-  y: number;
-  z: number;
-}
-
-function project(lat: number, lon: number, cx: number, cy: number, radius: number, lon0: number, lat0: number): Projected {
-  const phi = lat * RAD;
-  const dlambda = (lon - lon0) * RAD;
-  const phi0 = lat0 * RAD;
-  const cosPhi = Math.cos(phi);
-  const sinPhi = Math.sin(phi);
-  const cosD = Math.cos(dlambda);
-  const sinD = Math.sin(dlambda);
-  const cosPhi0 = Math.cos(phi0);
-  const sinPhi0 = Math.sin(phi0);
-  return {
-    x: cx + cosPhi * sinD * radius,
-    y: cy - (cosPhi0 * sinPhi - sinPhi0 * cosPhi * cosD) * radius,
-    z: sinPhi0 * sinPhi + cosPhi0 * cosPhi * cosD,
-  };
-}
-
-function wrapLon(value: number) {
-  let lon = value;
-  while (lon > 180) lon -= 360;
-  while (lon < -180) lon += 360;
-  return lon;
-}
-
-function shortestDelta(from: number, to: number) {
-  return wrapLon(to - from);
-}
 
 function useReducedMotion() {
   const query = '(prefers-reduced-motion: reduce)';
@@ -103,7 +69,8 @@ export function OrbitGlobe({
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion();
-  const [spinning, setSpinning] = useState(() => !reduced);
+  const [spinRequested, setSpinRequested] = useState(true);
+  const spinning = spinRequested && !reduced;
   const [ready, setReady] = useState(false);
 
   const viewRef = useRef({
@@ -126,18 +93,25 @@ export function OrbitGlobe({
   const spinRef = useRef(spinning);
   const reducedRef = useRef(reduced);
 
-  dataRef.current = { places, events, selectedEventId, selectedPlaceId };
-  spinRef.current = spinning;
-  reducedRef.current = reduced;
+  useEffect(() => {
+    dataRef.current = { places, events, selectedEventId, selectedPlaceId };
+    viewRef.current.dirty = true;
+  }, [places, events, selectedEventId, selectedPlaceId]);
 
   useEffect(() => {
-    if (reduced) setSpinning(false);
+    spinRef.current = spinning;
+  }, [spinning]);
+
+  useEffect(() => {
+    reducedRef.current = reduced;
   }, [reduced]);
 
   const onSelectEventRef = useRef(onSelectEvent);
   const onSelectPlaceRef = useRef(onSelectPlace);
-  onSelectEventRef.current = onSelectEvent;
-  onSelectPlaceRef.current = onSelectPlace;
+  useEffect(() => {
+    onSelectEventRef.current = onSelectEvent;
+    onSelectPlaceRef.current = onSelectPlace;
+  }, [onSelectEvent, onSelectPlace]);
 
   const selectedEvent = useMemo(
     () => events.find((event) => event.id === selectedEventId) ?? null,
@@ -150,6 +124,25 @@ export function OrbitGlobe({
     viewRef.current.flight = { lon: selectedEvent.longitude, lat: Math.max(-55, Math.min(65, selectedEvent.latitude)) };
     viewRef.current.dirty = true;
   }, [selectedEvent]);
+
+  const selectedPlace = useMemo(
+    () =>
+      places.find(
+        (place) => place.id === selectedPlaceId && place.latitude !== null && place.longitude !== null,
+      ) ?? null,
+    [places, selectedPlaceId],
+  );
+
+  // Centre the selected saved place. This runs on first load and whenever the
+  // user selects another place, so the marker is never left at the limb.
+  useEffect(() => {
+    if (!selectedPlace || selectedPlace.latitude === null || selectedPlace.longitude === null) return;
+    viewRef.current.flight = {
+      lon: selectedPlace.longitude,
+      lat: Math.max(-55, Math.min(65, selectedPlace.latitude)),
+    };
+    viewRef.current.dirty = true;
+  }, [selectedPlace]);
 
   const draw = useCallback((time: number) => {
     const canvas = canvasRef.current;
@@ -350,8 +343,12 @@ export function OrbitGlobe({
       const subWidth = ctx.measureText(subtitle).width;
       const boxW = Math.min(Math.max(titleWidth, subWidth) + 20, 250);
       const boxH = 40;
-      const boxX = Math.min(Math.max(10, x - boxW / 2), w - boxW - 10);
-      const boxY = y < boxH + 24 ? y + 16 : y - boxH - 16;
+      // Place the label beside the marker, never on top of it or its land.
+      const sideGap = 14;
+      let boxX = x + sideGap;
+      if (boxX + boxW > w - 8) boxX = x - boxW - sideGap;
+      boxX = Math.min(Math.max(8, boxX), Math.max(8, w - boxW - 8));
+      const boxY = Math.min(Math.max(8, y - boxH - sideGap), Math.max(8, h - boxH - 8));
       ctx.save();
       ctx.fillStyle = 'rgba(4, 14, 28, 0.9)';
       ctx.strokeStyle = tone;
@@ -590,7 +587,7 @@ export function OrbitGlobe({
         <div className="pointer-events-auto ml-auto flex shrink-0 items-center gap-1 rounded-full border border-line bg-elev/80 p-1 backdrop-blur">
           <button
             type="button"
-            onClick={() => setSpinning((value) => !value)}
+            onClick={() => setSpinRequested((value) => !value)}
             disabled={reduced}
             aria-label={spinning ? 'Pause globe rotation' : 'Resume globe rotation'}
             title={reduced ? 'Rotation is off because reduced motion is enabled' : spinning ? 'Pause rotation' : 'Resume rotation'}

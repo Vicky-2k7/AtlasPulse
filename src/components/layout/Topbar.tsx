@@ -2,15 +2,18 @@ import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { Menu, Moon, Search, Sun, UserRound } from 'lucide-react';
 import { CommandPalette } from '@/components/layout/CommandPalette';
+import { Badge } from '@/components/ui/Badge';
 import { IconButton } from '@/components/ui/Button';
 import { Kbd } from '@/components/ui/Kbd';
 import { findNavItem } from '@/data/nav';
 import { useClock } from '@/hooks/useClock';
+import { usePreferences } from '@/features/preferences/usePreferences';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const location = useLocation();
   const { resolved, toggle } = useTheme();
+  const { preferences } = usePreferences();
   const [searchOpen, setSearchOpen] = useState(false);
   const current = findNavItem(location.pathname);
   const now = useClock();
@@ -62,6 +65,11 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
         </div>
 
         <div className="ml-auto flex items-center gap-1.5">
+          {preferences.demoMode ? (
+            <Badge tone="accent" dot className="hidden sm:inline-flex">
+              Demo mode
+            </Badge>
+          ) : null}
           <span className="ap-numeric mr-2 hidden items-center gap-1.5 text-[10.5px] text-dim lg:inline-flex" title="Coordinated Universal Time">
             <span className="size-1.5 rounded-full bg-ok/80" aria-hidden />
             {utcLabel} UTC

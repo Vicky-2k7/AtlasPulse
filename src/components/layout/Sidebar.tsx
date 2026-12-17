@@ -71,7 +71,7 @@ export function Sidebar() {
             <span className="ap-numeric text-accent">5 feeds</span>
           </div>
           <p className="mt-1.5 text-[11.5px] leading-snug text-muted">
-            Public feeds are wired. Country data, air quality and the assistant need server setup.
+            Public feeds are live. Demo mode covers offline use. Country and air keys add live data later.
           </p>
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-2">
             <div className="h-full w-[58%] rounded-full bg-accent" />

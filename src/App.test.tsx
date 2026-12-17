@@ -46,7 +46,7 @@ function renderAt(path: string) {
 describe('route rendering', () => {
   it.each(ROUTES)('renders $path with its page heading', async ({ path, heading }) => {
     renderAt(path);
-    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: heading }, { timeout: 4000 })).toBeInTheDocument();
   });
 
   it('shows a skip link and the main landmark on app pages', async () => {

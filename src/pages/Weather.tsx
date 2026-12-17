@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CloudSun, Droplets, MapPin, Plus, Sunrise, Sunset, Wind } from 'lucide-react';
+import { Clock, CloudSun, Droplets, MapPin, Plus, Sunrise, Sunset, Wind } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { Card, CardFooter, CardHeader } from '@/components/ui/Card';
@@ -19,6 +19,22 @@ import { hasCoordinates, useSavedLocations, type SavedLocation } from '@/feature
 import { temperatureLabel, usePreferences } from '@/features/preferences/usePreferences';
 import { coordsLabel } from '@/lib/format';
 import { weatherCodeLabel } from '@/lib/weather';
+import { useClock } from '@/hooks/useClock';
+
+function timeInZone(date: Date, timeZone: string | undefined): string {
+  if (!timeZone) return '—';
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      timeZoneName: 'short',
+    }).format(date);
+  } catch {
+    return '—';
+  }
+}
 
 interface DailyRow {
   date: string;
@@ -68,6 +84,7 @@ function dailyRows(data: WeatherData, unit: string): DailyRow[] {
 }
 
 export function Weather() {
+  const clock = useClock();
   const { locations, selected, selectedId, defaultId, add, update, select } = useSavedLocations();
   const { preferences, update: updatePreference } = usePreferences();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -119,9 +136,10 @@ export function Weather() {
         meta={
           <>
             <Badge tone="neutral">Open-Meteo</Badge>
-            <Badge tone={weather.status === 'ready' ? (weather.stale ? 'warn' : 'ok') : weather.status === 'error' ? 'danger' : 'warn'} dot>
-              {weather.status === 'ready' ? (weather.stale ? 'Stale data' : 'Connected') : weather.status === 'error' ? 'Source error' : selected ? 'Loading' : 'Location required'}
+            <Badge tone={weather.status === 'ready' ? (weather.demo ? 'accent' : weather.stale ? 'warn' : 'ok') : weather.status === 'error' ? 'danger' : 'warn'} dot>
+              {weather.status === 'ready' ? (weather.demo ? 'Demo data' : weather.stale ? 'Stale data' : 'Connected') : weather.status === 'error' ? 'Source error' : selected ? 'Loading' : 'Location required'}
             </Badge>
+            {weather.demo ? <Badge tone="accent" dot>Demo dataset</Badge> : null}
             {selected ? <Badge tone="accent">{selected.label}</Badge> : null}
             <span className="text-[10.5px] text-dim">
               Free tier is non-commercial; a paid plan is needed to launch commercially.
@@ -201,7 +219,7 @@ export function Weather() {
                 <Metric label="Condition" value={data ? weatherCodeLabel(data.current.weather_code) : null} hint={data ? `WMO ${data.current.weather_code}` : 'Weather code'} />
               </div>
               <CardFooter>
-                <SourceMeta provider="Open-Meteo" fetchedAt={weather.fetchedAt} stale={weather.stale} note="15 min memory cache" />
+                <SourceMeta provider="Open-Meteo" fetchedAt={weather.fetchedAt} stale={weather.stale} demo={weather.demo} note="15 min memory cache" />
                 <span className="text-[10.5px] text-dim">Weather data by Open-Meteo.com</span>
               </CardFooter>
             </Card>
@@ -214,6 +232,7 @@ export function Weather() {
               />
               <div className="divide-y divide-line">
                 {[
+                  { icon: Clock, label: 'Local time', value: data ? timeInZone(clock, data.timezone) : '—' },
                   { icon: Sunrise, label: 'Sunrise', value: data?.daily.sunrise[0] ? clockTime(data.daily.sunrise[0]) : '—' },
                   { icon: Sunset, label: 'Sunset', value: data?.daily.sunset[0] ? clockTime(data.daily.sunset[0]) : '—' },
                   { icon: Droplets, label: 'Daylight', value: data?.daily.sunrise[0] && data.daily.sunset[0] ? `${((Date.parse(data.daily.sunset[0]) - Date.parse(data.daily.sunrise[0])) / 3_600_000).toFixed(1)} h` : '—' },
@@ -229,7 +248,7 @@ export function Weather() {
                 ))}
               </div>
               <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2.5">
-                <SourceMeta provider="Open-Meteo" fetchedAt={weather.fetchedAt} stale={weather.stale} />
+                <SourceMeta provider="Open-Meteo" fetchedAt={weather.fetchedAt} stale={weather.stale} demo={weather.demo} />
                 <span className="text-[10.5px] text-dim">Weather data by Open-Meteo.com</span>
               </div>
             </Card>
@@ -242,6 +261,7 @@ export function Weather() {
               state={panelState}
               provider="Open-Meteo"
               fetchedAt={weather.fetchedAt}
+              demo={weather.demo}
               height={230}
               onRetry={weather.refresh}
             >
@@ -263,6 +283,7 @@ export function Weather() {
               state={panelState}
               provider="Open-Meteo"
               fetchedAt={weather.fetchedAt}
+              demo={weather.demo}
               height={230}
               onRetry={weather.refresh}
             >

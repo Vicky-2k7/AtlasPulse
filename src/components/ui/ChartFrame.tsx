@@ -15,6 +15,7 @@ export function ChartFrame({
   state,
   provider,
   fetchedAt,
+  demo = false,
   height = 220,
   children,
   footer,
@@ -29,6 +30,7 @@ export function ChartFrame({
   state: PanelState;
   provider: string;
   fetchedAt?: Date | number | null;
+  demo?: boolean;
   height?: number;
   children?: ReactNode;
   footer?: ReactNode;
@@ -72,7 +74,7 @@ export function ChartFrame({
         ) : null}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5">
-        <SourceMeta provider={provider} fetchedAt={fetchedAt ?? null} />
+        <SourceMeta provider={provider} fetchedAt={fetchedAt ?? null} demo={demo} />
         {footer}
       </div>
     </Card>

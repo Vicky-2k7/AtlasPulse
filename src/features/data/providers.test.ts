@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearProviderCache, ProviderError } from '@/features/data/client';
+import { setDemoMode } from '@/features/demo/mode';
 import { getApod, getCurrencyHistory, getCurrencyRate, getCurrencyTable, getEarthquakes, getNews, getWeather, searchPlaces } from '@/features/data/providers';
 
 function jsonResponse(data: unknown) {
@@ -9,7 +10,12 @@ function jsonResponse(data: unknown) {
 describe('public provider adapters', () => {
   beforeEach(() => {
     clearProviderCache();
+    setDemoMode(false);
     vi.unstubAllGlobals();
+  });
+
+  afterEach(() => {
+    setDemoMode(false);
   });
 
   it('requests validated Open-Meteo conditions for a coordinate pair', async () => {
@@ -113,5 +119,72 @@ describe('public provider adapters', () => {
 
     expect(apod.data).toMatchObject({ title: 'The sky', credit: 'A. Author', copyright: 'A. Author', mediaType: 'image' });
     expect(places.data[0]).toMatchObject({ name: 'London', countryCode: 'GB', latitude: 51.5, longitude: -0.12 });
+  });
+
+  it('resolves the NASA APOD image from hdurl instead of the article page url', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({
+      date: '2026-12-16',
+      title: 'LBN 777: the Baby Eagle Nebula',
+      permalink: 'https://science.nasa.gov/image-article/apod-2026-december-16-lbn-777-the-baby-eagle-nebula/',
+      media_type: 'image',
+      explanation: 'A reflection nebula.',
+      credit: '<a href="https://example.com">Nicola Bugin</a>',
+      copyright: '<a href="https://example.com">Nicola Bugin</a>',
+      alt: 'A dusty nebula.',
+      url: 'https://science.nasa.gov/image-article/apod-2026-december-16-lbn-777-the-baby-eagle-nebula/',
+      hdurl: 'https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/11499.png',
+      basic_html: '<meta property="og:image" content="https://assets.science.nasa.gov/dynamicimage/11499.png?w=2042&#038;h=2741">',
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const apod = await getApod('2026-12-16');
+
+    expect(apod.data?.mediaType).toBe('image');
+    expect(apod.data?.url).toBe('https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/11499.png');
+    expect(apod.data?.url).not.toBe(apod.data?.permalink);
+    expect(apod.data?.hdUrl).toContain('11499.png');
+  });
+
+  it('extracts a direct video source for NASA APOD video entries', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({
+      date: '2026-12-09',
+      title: 'Gaia discovers potential exoplanets',
+      permalink: 'https://science.nasa.gov/image-article/apod-2026-december-9-gaia/',
+      media_type: 'video',
+      explanation: 'A video entry.',
+      url: 'https://science.nasa.gov/image-article/apod-2026-december-9-gaia/',
+      hdurl: 'https://assets.science.nasa.gov/apod/thumbnail.jpg',
+      basic_html: '<video controls><source src="https://assets.science.nasa.gov/apod/aurora.mp4" type="video/mp4"></video>',
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const apod = await getApod('2026-12-09');
+
+    expect(apod.data?.mediaType).toBe('video');
+    expect(apod.data?.videoUrl).toBe('https://assets.science.nasa.gov/apod/aurora.mp4');
+    expect(apod.data?.thumbnailUrl).toContain('thumbnail.jpg');
+    expect(apod.data?.url).toBe('https://assets.science.nasa.gov/apod/aurora.mp4');
+  });
+
+  it('serves built-in demo data without calling the network in demo mode', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    setDemoMode(true);
+
+    const weather = await getWeather(17.385, 78.4867);
+    const quakes = await getEarthquakes('24h', 4.5);
+    const currency = await getCurrencyRate('EUR', 'USD');
+    const news = await getNews('', 'all', '24h');
+    const apod = await getApod('2026-12-16');
+    const places = await searchPlaces('Hyderabad');
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(weather.demo).toBe(true);
+    expect(weather.data.timezone).toBe('Asia/Kolkata');
+    expect(quakes.data.every((event) => event.id.startsWith('demo-quake-'))).toBe(true);
+    expect(currency.data.base).toBe('EUR');
+    expect(news.data[0]?.domain).toBe('demo.atlaspulse.example');
+    expect(apod.data?.url).toBe('/demo-apod.svg');
+    expect(places.data[0]?.country).toBe('India');
   });
 });

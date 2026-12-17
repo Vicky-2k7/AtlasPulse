@@ -6,6 +6,8 @@ export interface Preferences {
   distanceUnit: 'km' | 'mi';
   showPhaseBadges: boolean;
   reducedData: boolean;
+  /** When true, every provider adapter returns built-in demo data. */
+  demoMode: boolean;
 }
 
 const DEFAULTS: Preferences = {
@@ -13,13 +15,22 @@ const DEFAULTS: Preferences = {
   distanceUnit: 'km',
   showPhaseBadges: true,
   reducedData: false,
+  demoMode: false,
 };
 
 const EVENT = 'atlaspulse:preferences-changed';
 
 function load(): Preferences {
   const stored = readJSON<Partial<Preferences>>(STORAGE_KEYS.preferences, {});
-  return { ...DEFAULTS, ...stored };
+  return {
+    ...DEFAULTS,
+    ...stored,
+    temperatureUnit: stored.temperatureUnit === 'fahrenheit' ? 'fahrenheit' : 'celsius',
+    distanceUnit: stored.distanceUnit === 'mi' ? 'mi' : 'km',
+    showPhaseBadges: stored.showPhaseBadges !== false,
+    reducedData: stored.reducedData === true,
+    demoMode: stored.demoMode === true,
+  };
 }
 
 /** Preferences live on this device until accounts and the API arrive in Phase 2. */

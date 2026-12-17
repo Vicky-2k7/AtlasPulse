@@ -5,6 +5,7 @@ import { GlobalBackdrop } from '@/components/atmosphere/GlobalBackdrop';
 import { Landing } from '@/pages/Landing';
 import { Skeleton } from '@/components/ui/States';
 import { usePreferences } from '@/features/preferences/usePreferences';
+import { setDemoMode } from '@/features/demo/mode';
 
 function lazyNamed<T extends Record<string, React.ComponentType>>(
   loader: () => Promise<T>,
@@ -57,6 +58,10 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset['reducedData'] = String(preferences.reducedData);
   }, [preferences.reducedData]);
+
+  useEffect(() => {
+    setDemoMode(preferences.demoMode);
+  }, [preferences.demoMode]);
 
   return (
     <>

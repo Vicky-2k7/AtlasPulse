@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { OrbitGlobe } from '@/components/globe/OrbitGlobe';
+import { ApodThumbnail } from '@/components/space/ApodMedia';
 import { Badge } from '@/components/ui/Badge';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { Card, CardFooter, CardHeader } from '@/components/ui/Card';
@@ -30,18 +31,21 @@ import { coordsLabel, formatDateTime, formatNumber } from '@/lib/format';
 import { weatherCodeLabel } from '@/lib/weather';
 import { hasCoordinates, useSavedLocations } from '@/features/saved/useSavedLocations';
 import { useDashboardData } from '@/features/dashboard/useDashboardData';
+import { usePreferences } from '@/features/preferences/usePreferences';
+import { DEMO_COUNTRIES, demoAirQuality } from '@/features/demo/demoData';
 import { cn } from '@/lib/cn';
 
-function toneForStatus(status: 'idle' | 'loading' | 'ready' | 'error', stale = false) {
+function toneForStatus(status: 'idle' | 'loading' | 'ready' | 'error', stale = false, demo = false) {
   if (status === 'error') return 'danger' as const;
+  if (status === 'ready' && demo) return 'accent' as const;
   if (status === 'ready' && !stale) return 'ok' as const;
   return 'warn' as const;
 }
 
-function statusLabel(status: 'idle' | 'loading' | 'ready' | 'error', stale = false) {
+function statusLabel(status: 'idle' | 'loading' | 'ready' | 'error', stale = false, demo = false) {
   if (status === 'error') return 'Unavailable';
   if (status === 'loading') return 'Loading';
-  if (status === 'ready') return stale ? 'Stale data' : 'Connected';
+  if (status === 'ready') return demo ? 'Demo data' : stale ? 'Stale data' : 'Connected';
   return 'Setup required';
 }
 
@@ -59,6 +63,7 @@ function PanelLink({ to, label }: { to: string; label: string }) {
 
 export function Dashboard() {
   const now = useClock();
+  const { preferences } = usePreferences();
   const { locations, selectedId, defaultId, add, remove, select } = useSavedLocations();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedQuakeId, setSelectedQuakeId] = useState<string | null>(null);
@@ -81,7 +86,13 @@ export function Dashboard() {
     ? { latitude: activePlace.latitude, longitude: activePlace.longitude }
     : null;
   const data = useDashboardData(activeCoordinates);
-  const connectedCount = [data.weather, data.quakes, data.currency, data.news, data.space].filter((resource) => resource.status === 'ready').length;
+  const resources = [data.weather, data.quakes, data.currency, data.news, data.space];
+  const connectedCount = resources.filter((resource) => resource.status === 'ready').length;
+  const demoActive = resources.some((resource) => resource.demo);
+  const demoAir = preferences.demoMode && activePlace && hasCoordinates(activePlace)
+    ? demoAirQuality(activePlace.latitude, activePlace.longitude)
+    : null;
+  const demoCountry = DEMO_COUNTRIES[0] ?? null;
 
   const events = data.quakes.data ?? [];
   const articles = data.news.data ?? [];
@@ -112,21 +123,21 @@ export function Dashboard() {
     },
     {
       label: 'Air quality',
-      value: '—',
-      hint: 'OpenAQ requires a server key',
+      value: demoAir ? formatNumber(demoAir.pm25, 1) : '—',
+      hint: demoAir ? 'Demo dataset · PM2.5 µg/m³' : 'OpenAQ requires a server key',
       sub: activePlace ? `Nearest station to ${activePlace.label}` : 'Add a place with coordinates',
     },
   ];
 
   const providerRows = [
-    { name: 'Open-Meteo', status: data.weather.status, stale: data.weather.stale, detail: activeCoordinates ? 'Weather and geocoding' : 'Add a saved location with coordinates' },
-    { name: 'GDELT Context', status: data.news.status, stale: data.news.stale, detail: 'News discovery' },
-    { name: 'USGS', status: data.quakes.status, stale: data.quakes.stale, detail: 'Earthquake catalogue' },
-    { name: 'Frankfurter', status: data.currency.status, stale: data.currency.stale, detail: 'Daily reference rates' },
-    { name: 'NASA APOD', status: data.space.status, stale: data.space.stale, detail: 'Astronomy picture feed' },
-    { name: 'OpenAQ', status: 'idle' as const, stale: false, detail: 'Server API key required' },
-    { name: 'REST Countries', status: 'idle' as const, stale: false, detail: 'Server API key required' },
-    { name: 'AI assistant', status: 'idle' as const, stale: false, detail: 'Server model key required' },
+    { name: 'Open-Meteo', status: data.weather.status, stale: data.weather.stale, demo: data.weather.demo, detail: activeCoordinates ? 'Weather and geocoding' : 'Add a saved location with coordinates' },
+    { name: 'GDELT Context', status: data.news.status, stale: data.news.stale, demo: data.news.demo, detail: 'News discovery' },
+    { name: 'USGS', status: data.quakes.status, stale: data.quakes.stale, demo: data.quakes.demo, detail: 'Earthquake catalogue' },
+    { name: 'Frankfurter', status: data.currency.status, stale: data.currency.stale, demo: data.currency.demo, detail: 'Daily reference rates' },
+    { name: 'NASA APOD', status: data.space.status, stale: data.space.stale, demo: data.space.demo, detail: 'Astronomy picture feed' },
+    { name: 'OpenAQ', status: preferences.demoMode ? ('ready' as const) : ('idle' as const), stale: false, demo: preferences.demoMode, detail: preferences.demoMode ? 'Demo station readings' : 'Server API key required' },
+    { name: 'REST Countries', status: preferences.demoMode ? ('ready' as const) : ('idle' as const), stale: false, demo: preferences.demoMode, detail: preferences.demoMode ? 'Demo country profiles' : 'Server API key required' },
+    { name: 'AtlasPulse Intelligence', status: preferences.demoMode ? ('ready' as const) : ('ready' as const), stale: false, demo: true, detail: 'Demo assistant available' },
   ];
 
   return (
@@ -159,8 +170,8 @@ export function Dashboard() {
             <span className="hidden text-line-strong sm:inline" aria-hidden>
               ·
             </span>
-            <Badge tone={connectedCount > 0 ? 'ok' : 'warn'} dot>
-              {connectedCount} of 8 sources available
+            <Badge tone={demoActive || preferences.demoMode ? 'accent' : connectedCount > 0 ? 'ok' : 'warn'} dot>
+              {demoActive || preferences.demoMode ? 'Demo dataset active' : `${connectedCount} of 8 sources available`}
             </Badge>
             <span className="text-[10.5px] text-dim">Local time from this device</span>
           </>
@@ -231,7 +242,7 @@ export function Dashboard() {
               ) : null}
             </div>
             <CardFooter className="py-2">
-              <SourceMeta provider="GDELT" fetchedAt={data.news.fetchedAt} stale={data.news.stale} showIcon={false} />
+              <SourceMeta provider="GDELT" fetchedAt={data.news.fetchedAt} stale={data.news.stale} demo={data.news.demo} showIcon={false} />
             </CardFooter>
           </Card>
 
@@ -307,16 +318,7 @@ export function Dashboard() {
               ) : null}
               {picture ? (
                 <div>
-                  {picture.mediaType === 'image' ? (
-                    <a href={picture.permalink} target="_blank" rel="noreferrer" className="block overflow-hidden border-b border-line/70">
-                      <img
-                        src={picture.url}
-                        alt={picture.alt || picture.title}
-                        loading="lazy"
-                        className="h-[118px] w-full object-cover opacity-90 transition-opacity hover:opacity-100"
-                      />
-                    </a>
-                  ) : null}
+                  <ApodThumbnail record={picture} />
                   <div className="px-4 py-3">
                     <p className="text-[12px] leading-snug font-medium text-ink">{picture.title}</p>
                     <p className="mt-1 text-[10px] text-dim">
@@ -442,7 +444,7 @@ export function Dashboard() {
             )}
           </div>
           <div className="relative flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2">
-            <SourceMeta provider="USGS + device places" fetchedAt={data.quakes.fetchedAt} stale={data.quakes.stale} showIcon={false} note="schematic globe" />
+            <SourceMeta provider="USGS + device places" fetchedAt={data.quakes.fetchedAt} stale={data.quakes.stale} demo={data.quakes.demo} showIcon={false} note="schematic globe" />
             <span className="text-[10px] text-dim">Auto-rotation pauses on a selected event</span>
           </div>
         </section>
@@ -481,7 +483,7 @@ export function Dashboard() {
               ) : null}
             </div>
             <CardFooter className="py-2">
-              <SourceMeta provider="Open-Meteo" fetchedAt={data.weather.fetchedAt} stale={data.weather.stale} showIcon={false} />
+              <SourceMeta provider="Open-Meteo" fetchedAt={data.weather.fetchedAt} stale={data.weather.stale} demo={data.weather.demo} showIcon={false} />
             </CardFooter>
           </Card>
 
@@ -509,7 +511,7 @@ export function Dashboard() {
               ) : null}
             </div>
             <CardFooter className="py-2">
-              <SourceMeta provider="Frankfurter" fetchedAt={data.currency.fetchedAt} stale={data.currency.stale} showIcon={false} />
+              <SourceMeta provider="Frankfurter" fetchedAt={data.currency.fetchedAt} stale={data.currency.stale} demo={data.currency.demo} showIcon={false} />
             </CardFooter>
           </Card>
 
@@ -521,13 +523,20 @@ export function Dashboard() {
               icon={<Wind className="size-[15px]" aria-hidden />}
               action={<PanelLink to="/air" label="Open" />}
             />
-            <NotConnectedState
-              provider="OpenAQ"
-              feature="Air quality"
-              phase="Server key required"
-              note="OpenAQ measurements require a server-side API key, which is not configured."
-              compact
-            />
+            {demoAir ? (
+              <div className="grid grid-cols-2 gap-4 p-4">
+                <Metric label="PM2.5" value={formatNumber(demoAir.pm25, 1)} unit="µg/m³" hint={demoAir.station} />
+                <Metric label="PM10" value={formatNumber(demoAir.pm10, 1)} unit="µg/m³" hint={`${demoAir.distanceKm} km away`} />
+              </div>
+            ) : (
+              <NotConnectedState
+                provider="OpenAQ"
+                feature="Air quality"
+                phase="Server key required"
+                note="OpenAQ measurements require a server-side API key, which is not configured."
+                compact
+              />
+            )}
           </Card>
 
           {/* Country intelligence */}
@@ -538,13 +547,23 @@ export function Dashboard() {
               icon={<Globe2 className="size-[15px]" aria-hidden />}
               action={<PanelLink to="/countries" label="Open" />}
             />
-            <NotConnectedState
-              provider="REST Countries v5"
-              feature="Country profiles"
-              phase="Server key required"
-              note="Country records need the secure server route. No placeholder country data is shown."
-              compact
-            />
+            {preferences.demoMode && demoCountry ? (
+              <div className="p-4">
+                <div className="ap-telemetry-label">{demoCountry.flag} {demoCountry.name}</div>
+                <p className="ap-numeric mt-2 text-[18px] leading-none text-ink">
+                  {formatNumber(demoCountry.population, 0)} <span className="text-[11px] text-dim">people</span>
+                </p>
+                <p className="mt-2 text-[10.5px] text-dim">Capital {demoCountry.capital} · {demoCountry.region} · demo profile</p>
+              </div>
+            ) : (
+              <NotConnectedState
+                provider="REST Countries v5"
+                feature="Country profiles"
+                phase="Server key required"
+                note="Country records need the secure server route. No placeholder country data is shown."
+                compact
+              />
+            )}
           </Card>
         </div>
       </div>
@@ -630,8 +649,8 @@ export function Dashboard() {
                   <span className="block text-muted">{provider.name}</span>
                   <span className="block truncate text-[10px] text-dim">{provider.detail}</span>
                 </div>
-                <Badge tone={toneForStatus(provider.status, provider.stale)} dot>
-                  {statusLabel(provider.status, provider.stale)}
+                <Badge tone={toneForStatus(provider.status, provider.stale, provider.demo)} dot>
+                  {statusLabel(provider.status, provider.stale, provider.demo)}
                 </Badge>
               </li>
             ))}

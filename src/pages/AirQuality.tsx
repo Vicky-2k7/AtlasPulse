@@ -8,10 +8,13 @@ import { ChartFrame } from '@/components/ui/ChartFrame';
 import { Metric, SourceMeta } from '@/components/ui/Provenance';
 import { Page, PageHeader } from '@/components/ui/Page';
 import { EmptyState } from '@/components/ui/States';
+import { SeriesChart } from '@/components/ui/SeriesChart';
 import { LocationDialog } from '@/features/locations/LocationDialog';
 import { LocationToolbar } from '@/features/locations/LocationToolbar';
 import { hasCoordinates, useSavedLocations, type SavedLocation } from '@/features/saved/useSavedLocations';
-import { coordsLabel, DASH } from '@/lib/format';
+import { usePreferences } from '@/features/preferences/usePreferences';
+import { demoAirQuality, type DemoAirReading } from '@/features/demo/demoData';
+import { coordsLabel, DASH, formatDateTime, formatRelative } from '@/lib/format';
 
 const SEARCH_RADIUS_KM = 25;
 
@@ -26,7 +29,11 @@ export function AirQuality() {
   const { locations, selected, selectedId, defaultId, add, update, select } = useSavedLocations();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<SavedLocation | null>(null);
+  const { preferences } = usePreferences();
   const withCoords = selected ? hasCoordinates(selected) : false;
+  const demo = preferences.demoMode && selected && hasCoordinates(selected)
+    ? demoAirQuality(selected.latitude, selected.longitude)
+    : null;
 
   const openAdd = () => {
     setEditing(null);
@@ -61,8 +68,8 @@ export function AirQuality() {
         meta={
           <>
             <Badge tone="neutral">OpenAQ v3</Badge>
-            <Badge tone="warn" dot>
-              Provider key not configured
+            <Badge tone={preferences.demoMode ? 'accent' : 'warn'} dot>
+              {preferences.demoMode ? 'Demo dataset' : 'Provider key not configured'}
             </Badge>
             {selected ? (
               <Badge tone="accent" dot>
@@ -145,6 +152,8 @@ export function AirQuality() {
             <DataChainCard />
           </aside>
         </div>
+      ) : demo ? (
+        <DemoAirView selected={selected} air={demo} onEdit={() => openEdit(selected)} />
       ) : (
         <div className="grid items-start gap-4 xl:grid-cols-[1fr_320px]">
           <div className="space-y-4">
@@ -418,6 +427,137 @@ function DataChainCard({ resolved }: { resolved?: SavedLocation }) {
       </ul>
       <CardFooter>
         <span className="text-[10.5px] text-dim">A missing key never blocks a saved place.</span>
+      </CardFooter>
+    </Card>
+  );
+}
+
+function DemoAirView({
+  selected,
+  air,
+  onEdit,
+}: {
+  selected: SavedLocation;
+  air: DemoAirReading;
+  onEdit: () => void;
+}) {
+  const labels = air.series.map((point) => point.time.slice(11, 16));
+  return (
+    <div className="grid items-start gap-4 xl:grid-cols-[1fr_320px]">
+      <div className="space-y-4">
+        <Card>
+          <CardHeader
+            title={selected.label}
+            subtitle={selected.placeName ?? coordsLabel(selected.latitude, selected.longitude)}
+            icon={<MapPin className="size-[15px]" aria-hidden />}
+            action={<Badge tone="accent" dot>Demo data</Badge>}
+          />
+          <div className="grid gap-px bg-line sm:grid-cols-3">
+            {[
+              { label: 'Nearest station', value: air.station },
+              { label: 'Distance', value: `${air.distanceKm} km` },
+              { label: 'Default radius', value: `${SEARCH_RADIUS_KM} km` },
+            ].map((cell) => (
+              <div key={cell.label} className="bg-surface px-4 py-3.5">
+                <div className="text-[9.5px] font-medium tracking-[0.1em] text-dim uppercase">{cell.label}</div>
+                <div className="mt-1.5 truncate text-[13px] leading-tight text-ink">{cell.value}</div>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-col gap-2 border-t border-line px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <span className="ap-numeric text-[10.5px] text-dim">{coordsLabel(selected.latitude, selected.longitude)}</span>
+            <Button size="sm" variant="ghost" onClick={onEdit}>Edit location</Button>
+          </div>
+        </Card>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <DemoPollutantCard name="PM2.5" note="Fine particles" value={air.pm25} />
+          <DemoPollutantCard name="PM10" note="Coarse particles" value={air.pm10} />
+        </div>
+
+        <Card>
+          <CardHeader
+            title="Last measurement"
+            subtitle="Station reading time (demo dataset)"
+            icon={<Radio className="size-[15px]" aria-hidden />}
+            action={<Badge tone="accent" dot>Demo data</Badge>}
+          />
+          <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-4">
+            <Metric label="Station" value={air.station} hint="Demo station" />
+            <Metric label="Measured" value={formatDateTime(new Date(air.measuredAt))} hint="Source timestamp" />
+            <Metric label="Age" value={formatRelative(new Date(air.measuredAt))} hint="Labelled as demo" />
+            <Metric label="Pollutants" value="PM2.5, PM10" hint="µg/m³" />
+          </div>
+          <CardFooter>
+            <SourceMeta provider="AtlasPulse demo dataset" fetchedAt={null} demo note="built-in sample readings" />
+            <span className="text-[10.5px] text-dim">Sample values · not live measurements</span>
+          </CardFooter>
+        </Card>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <ChartFrame
+            title="PM2.5, last 24 hours"
+            subtitle="Hourly readings · demo dataset"
+            state="ready"
+            provider="AtlasPulse demo dataset"
+            demo
+            height={190}
+          >
+            <SeriesChart
+              ariaLabel="Demo PM2.5 readings over the last 24 hours"
+              series={[{ label: 'PM2.5 (µg/m³)', values: air.series.map((point) => point.pm25) }]}
+              labels={labels}
+              unit="µg/m³"
+            />
+          </ChartFrame>
+          <ChartFrame
+            title="PM10, last 24 hours"
+            subtitle="Hourly readings · demo dataset"
+            state="ready"
+            provider="AtlasPulse demo dataset"
+            demo
+            height={190}
+          >
+            <SeriesChart
+              ariaLabel="Demo PM10 readings over the last 24 hours"
+              series={[{ label: 'PM10 (µg/m³)', values: air.series.map((point) => point.pm10) }]}
+              labels={labels}
+              unit="µg/m³"
+            />
+          </ChartFrame>
+        </div>
+      </div>
+
+      <aside className="space-y-4">
+        <DataChainCard resolved={selected} />
+        <Card>
+          <CardHeader title="Demo data notice" icon={<Info className="size-[15px]" aria-hidden />} />
+          <div className="space-y-2.5 p-4 text-[11.5px] leading-relaxed text-muted">
+            <p>These readings come from the built-in AtlasPulse demo dataset. They are sample values, not live OpenAQ measurements.</p>
+            <p>Turn off Demo mode in Settings to return to the live OpenAQ setup state, which needs a server-side key.</p>
+          </div>
+        </Card>
+      </aside>
+    </div>
+  );
+}
+
+function DemoPollutantCard({ name, note, value }: { name: string; note: string; value: number }) {
+  return (
+    <Card className="flex flex-col">
+      <CardHeader
+        size="sm"
+        title={name}
+        subtitle={`${note} · micrograms per cubic metre`}
+        action={<Badge tone="accent">µg/m³</Badge>}
+      />
+      <div className="flex flex-1 items-end gap-2 p-4">
+        <span className="ap-numeric text-[40px] leading-none text-ink">{value}</span>
+        <span className="pb-1.5 text-[11px] text-dim">µg/m³</span>
+      </div>
+      <CardFooter>
+        <SourceMeta provider="AtlasPulse demo dataset" fetchedAt={null} demo showIcon={false} />
+        <span className="text-[10px] text-dim">Demo value</span>
       </CardFooter>
     </Card>
   );

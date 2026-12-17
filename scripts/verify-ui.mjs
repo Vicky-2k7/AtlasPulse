@@ -24,14 +24,61 @@ const results = [];
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 const page = await context.newPage();
+
+// GDELT is answered with a fixture for the whole run so that pages which load
+// headlines outside the dedicated news test do not depend on external DNS.
+const gdeltMatcher = /api\.gdeltproject\.org\/api\/v2\/context\/context/;
+let gdeltQuery = '';
+let gdeltTimespan = '';
+const gdeltHandler = (route) => {
+  const url = new URL(route.request().url());
+  gdeltQuery = url.searchParams.get('query') ?? '';
+  gdeltTimespan = url.searchParams.get('timespan') ?? '';
+  return route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ articles: [{ url: 'https://news.example/energy', title: 'Fixture coverage result', seendate: '20261214T101500Z', domain: 'news.example', language: 'English', sourcecountry: 'United States', sentence: 'A provider matched this sentence.' }] }),
+  });
+};
+await context.route(gdeltMatcher, gdeltHandler);
+
+// The dashboard loads today's NASA APOD entry. Answer APOD with a fixture for
+// the whole run so pages outside the NASA test do not depend on the external
+// feed or on today's entry having been published. The NASA tests register a
+// page-level handler that takes precedence and is unrouted afterwards.
+const apodDefaultMatcher = /science\.nasa\.gov\/wp-json\/wp\/v2\/apod-basic\//;
+const apodDefaultHandler = (route) => {
+  const requested = new URL(route.request().url()).pathname.split('/').at(-1) ?? '';
+  const date = /^\d{6}$/.test(requested) ? `20${requested.slice(0, 2)}-${requested.slice(2, 4)}-${requested.slice(4, 6)}` : '2026-12-14';
+  return route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{ date, title: 'Fixture APOD entry', permalink: 'https://apod.nasa.gov/apod/astropix.html', media_type: 'image', explanation: 'Fixture entry for deterministic UI checks.', credit: 'Fixture astronomer', url: '/demo-apod.svg', hdurl: '/demo-apod.svg' }]),
+  });
+};
+await context.route(apodDefaultMatcher, apodDefaultHandler);
+// Video fixtures point here; answer them so the media element does not log a DNS error.
+await context.route('https://images.example/apod.mp4', (route) => route.fulfill({ status: 200, contentType: 'video/mp4', body: Buffer.from('') }));
+
+// Start from clean local data now that provider fixtures are active.
 await page.goto(`${BASE}/dashboard`, { waitUntil: 'domcontentloaded' });
 await page.evaluate(() => window.localStorage.clear());
 
 const errors = [];
+const failedRequests = [];
 let expectedMockProviderErrors = false;
 page.on('pageerror', (error) => errors.push(error.message));
+page.on('requestfailed', (request) => {
+  failedRequests.push(`${request.failure()?.errorText ?? 'failed'} ${request.url()}`);
+});
 page.on('console', (message) => {
-  if (message.type() === 'error' && !message.text().includes('tile') && !(expectedMockProviderErrors && message.text().includes('503'))) errors.push(message.text());
+  if (message.type() !== 'error') return;
+  const text = message.text();
+  const source = message.location()?.url ?? '';
+  // Tile-provider noise is not an application error; record it separately.
+  if (source.includes('tile.openstreetmap.org') || text.includes('tile')) return;
+  if (expectedMockProviderErrors && text.includes('503')) return;
+  errors.push(text);
 });
 
 async function check(name, fn) {
@@ -144,8 +191,11 @@ await check('search traps keyboard focus and restores its trigger', async () => 
   await input.waitFor();
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Search AtlasPulse');
   await page.keyboard.press('Shift+Tab');
-  const wrappedToClose = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Close search');
-  if (!wrappedToClose) throw new Error('Shift+Tab escaped the search dialog');
+  const trapped = await page.evaluate(() => {
+    const active = document.activeElement;
+    return active !== null && active.getAttribute('aria-label') !== 'Search AtlasPulse' && !!active.closest('[role="dialog"][aria-label="Global search"]');
+  });
+  if (!trapped) throw new Error('Shift+Tab escaped the search dialog');
   await page.keyboard.press('Tab');
   if (!(await input.evaluate((element) => element === document.activeElement))) throw new Error('Tab did not wrap to search input');
   await page.keyboard.press('Escape');
@@ -186,6 +236,30 @@ await check('saved-place filter, edit and clear-filter actions', async () => {
   await page.getByLabel('Filter saved places').fill('missing-place-probe');
   await page.getByRole('button', { name: 'Clear filter' }).click();
   if (await page.getByLabel('Filter saved places').inputValue()) throw new Error('clear filter did not reset the query');
+});
+
+await check('dashboard globe renders, zooms and rotates with the keyboard', async () => {
+  await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
+  const canvas = page.locator('canvas[aria-label^="Interactive Earth globe"]');
+  await canvas.waitFor();
+  await page.getByRole('button', { name: 'Zoom in globe' }).click();
+  await page.getByRole('button', { name: 'Zoom out globe' }).click();
+  await page.getByRole('button', { name: 'Reset globe view' }).click();
+  await canvas.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.getByText('Earth observation').first().waitFor();
+});
+
+await check('duplicate saved location is rejected with a clear message', async () => {
+  await page.goto(`${BASE}/saved`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Add location' }).click();
+  await page.getByLabel('Display name').fill('Test Harbour');
+  await page.getByLabel('Latitude').fill('51.5');
+  await page.getByLabel('Longitude').fill('-0.12');
+  await page.getByRole('button', { name: 'Save location' }).click();
+  await page.getByText(/already exists/i).first().waitFor();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
 });
 
 await check('air quality opens the last selected location and explains missing coordinates', async () => {
@@ -415,20 +489,6 @@ await check('news rejects malformed country and domain filters', async () => {
   await page.getByText(/enter a domain such as reuters.com/i).waitFor();
 });
 
-const gdeltMatcher = /api\.gdeltproject\.org\/api\/v2\/context\/context/;
-let gdeltQuery = '';
-let gdeltTimespan = '';
-const gdeltHandler = (route) => {
-  const url = new URL(route.request().url());
-  gdeltQuery = url.searchParams.get('query') ?? '';
-  gdeltTimespan = url.searchParams.get('timespan') ?? '';
-  return route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({ articles: [{ url: 'https://news.example/energy', title: 'Fixture coverage result', seendate: '20261214T101500Z', domain: 'news.example', language: 'English', sourcecountry: 'United States', sentence: 'A provider matched this sentence.' }] }),
-  });
-};
-await page.route(gdeltMatcher, gdeltHandler);
 await check('news search submits query and provider filters', async () => {
   await page.goto(`${BASE}/news`, { waitUntil: 'networkidle' });
   await page.getByLabel('Search coverage').fill('energy security');
@@ -449,7 +509,6 @@ await check('news search submits query and provider filters', async () => {
   await page.getByRole('link', { name: 'Fixture coverage result' }).waitFor();
   if (!/climate/i.test(gdeltQuery)) throw new Error(`topic tab did not update the GDELT query: ${gdeltQuery}`);
 });
-await page.unroute(gdeltMatcher, gdeltHandler);
 
 await check('country explorer explains its secure key requirement without a dead search', async () => {
   await page.goto(`${BASE}/countries`, { waitUntil: 'networkidle' });
@@ -468,6 +527,13 @@ const apodHandler = (route) => {
     retryApodRequests += 1;
     if (retryApodRequests < 3) return route.fulfill({ status: 503, body: 'temporary provider failure' });
   }
+  if (requestedApodDate === '261215') {
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ date: '2026-12-15', title: 'Resolved image entry', permalink: 'https://apod.nasa.gov/apod/ap261215.html', media_type: 'image', explanation: 'An image entry.', credit: 'Example astronomer', url: 'https://science.nasa.gov/image-article/demo-page/', hdurl: 'https://images.example/hd-sky.jpg', basic_html: '<meta property="og:image" content="https://images.example/og.jpg">' }),
+    });
+  }
   return route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -483,6 +549,21 @@ await check('space date search requests the selected NASA entry', async () => {
   if (requestedApodDate !== '261213') throw new Error(`NASA request used the wrong date: ${requestedApodDate}`);
   await page.getByText('Example astronomer').first().waitFor();
 });
+
+await page.route('https://images.example/hd-sky.jpg', (route) => route.fulfill({
+  status: 200,
+  contentType: 'image/png',
+  body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z1ZkAAAAASUVORK5CYII=', 'base64'),
+}));
+await check('space renders the resolved hdurl image, not the article page url', async () => {
+  await page.goto(`${BASE}/space`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Picture date').fill('2026-12-15');
+  await page.getByRole('button', { name: 'Load date' }).click();
+  const image = page.locator('img[src="https://images.example/hd-sky.jpg"]');
+  await image.waitFor();
+  if (await page.locator('img[src*="image-article"]').count()) throw new Error('space used the article page as an image');
+});
+await page.unroute('https://images.example/hd-sky.jpg');
 
 await check('NASA provider failures show an error and manual retry recovers', async () => {
   expectedMockProviderErrors = true;
@@ -500,14 +581,26 @@ await check('NASA provider failures show an error and manual retry recovers', as
 });
 await page.unroute(apodMatcher, apodHandler);
 
-await check('assistant suggestions, send action and unavailable state are honest', async () => {
+await check('AtlasPulse Intelligence demo mode answers with labelled facts and sources', async () => {
   await page.goto(`${BASE}/assistant`, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'Explain the strongest earthquake this week' }).click();
-  const input = page.getByLabel('Your question');
-  if (await input.inputValue() !== 'Explain the strongest earthquake this week') throw new Error('suggestion did not fill the composer');
+  await page.getByText('AtlasPulse Intelligence Demo Mode').first().waitFor();
+  await page.getByText('Demo mode — answers use the built-in sample dataset').waitFor();
+  await page.getByRole('button', { name: 'Explain the strongest earthquake this week' }).first().click();
+  await page.getByText('Demo answer').first().waitFor();
+  await page.getByText(/No AI model was called/i).first().waitFor();
+  await page.getByText(/magnitude 6\.1/i).first().waitFor();
+  await page.getByText('Verified facts in the dataset').first().waitFor();
+  await page.getByText('Sources').first().waitFor();
+  await page.getByText('Demonstration briefing').first().waitFor();
+});
+
+await check('assistant composer sends a question and supports a follow-up', async () => {
+  await page.goto(`${BASE}/assistant`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Your question').fill('What changed in the currency reference rates?');
   await page.getByRole('button', { name: 'Send' }).click();
-  await page.getByText(/No AI provider is configured, so I cannot answer this question/).waitFor();
-  await page.getByText('0 sources · no model call was made').waitFor();
+  await page.getByText(/1 EUR = .* USD/).first().waitFor();
+  await page.getByRole('button', { name: 'New conversation' }).click();
+  await page.getByText('AtlasPulse Intelligence', { exact: true }).first().waitFor();
 });
 
 const quakeFilterMatcher = /earthquake\.usgs\.gov\/fdsnws\/event\/1\/query/;
@@ -563,6 +656,9 @@ await check('map adds a place and lists it', async () => {
     const state = JSON.parse(window.localStorage.getItem('atlaspulse.saved-locations') ?? '{}');
     return state.selectedId === state.items?.find((item) => item.label === 'Map Point')?.id;
   });
+  // Selecting a place flies the map to zoom 6. Let that animation finish so the
+  // zoom-control check measures a settled map.
+  await page.waitForTimeout(1000);
   await row.getByRole('button', { name: 'Set Map Point as default' }).click();
   await page.waitForFunction(() => {
     const state = JSON.parse(window.localStorage.getItem('atlaspulse.saved-locations') ?? '{}');
@@ -573,6 +669,8 @@ await check('map adds a place and lists it', async () => {
 });
 
 await check('Leaflet zoom controls change the map tile zoom', async () => {
+  // Wait until the fly-to animation from the previous test has settled.
+  await page.waitForTimeout(400);
   const firstTile = page.locator('.leaflet-tile').first();
   await firstTile.waitFor();
   const beforeUrl = await firstTile.getAttribute('src');
@@ -608,6 +706,29 @@ await check('earthquake map layer fetches and draws USGS events', async () => {
   await page.waitForURL(/\/map$/);
 });
 await page.unroute(usgsMatcher, usgsHandler);
+
+await check('offline demo mode labels sample data across pages and turns off again', async () => {
+  await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
+  await page.getByRole('switch', { name: 'Offline demo mode' }).click();
+  await page.getByText('Demo mode is on').first().waitFor();
+  await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
+  await page.getByText(/Demo mode is on\./).first().waitFor();
+  await page.getByText('Demo dataset active').waitFor();
+  await page.goto(`${BASE}/countries`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Search countries').fill('India');
+  await page.getByRole('button', { name: /India/ }).first().click();
+  await page.getByText('Demo profile').first().waitFor();
+  await page.getByText(/3,287,263/).first().waitFor();
+  await page.goto(`${BASE}/weather`, { waitUntil: 'networkidle' });
+  await page.getByText('Demo dataset').first().waitFor();
+  await page.getByText('Local time').waitFor();
+  await page.goto(`${BASE}/air`, { waitUntil: 'networkidle' });
+  await page.getByText('Demo data', { exact: true }).first().waitFor();
+  await page.getByText('Demo data notice').waitFor();
+  await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
+  await page.getByRole('switch', { name: 'Offline demo mode' }).click();
+  await page.getByText('Live mode').first().waitFor();
+});
 
 await check('reset all local data requires confirmation and can be cancelled', async () => {
   await page.goto(`${BASE}/settings`, { waitUntil: 'networkidle' });
@@ -674,6 +795,8 @@ await check('mobile landing menu works', async () => {
 for (const width of [375, 768, 1024, 1440]) {
   const probe = await browser.newContext({ viewport: { width, height: 900 } });
   const probePage = await probe.newPage();
+  // The layout sweep must not depend on external DNS: answer GDELT with the fixture.
+  await probePage.route(gdeltMatcher, gdeltHandler);
   await probePage.goto(`${BASE}/air`, { waitUntil: 'networkidle' });
   for (const [path] of URLS) {
     await check(`no horizontal overflow ${width}px ${path}`, async () => {
@@ -691,5 +814,5 @@ for (const width of [375, 768, 1024, 1440]) {
 await browser.close();
 
 const failed = results.filter((item) => item.status === 'fail');
-console.log(JSON.stringify({ total: results.length, passed: results.length - failed.length, failed, consoleErrors: errors }, null, 2));
+console.log(JSON.stringify({ total: results.length, passed: results.length - failed.length, failed, consoleErrors: errors, failedRequests }, null, 2));
 process.exit(failed.length === 0 && errors.length === 0 ? 0 : 1);

@@ -8,7 +8,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States';
 import { searchPlaces, type PlaceCandidate } from '@/features/data/providers';
 import { useProviderData } from '@/features/data/useProviderData';
 import { parseLocationForm } from '@/features/locations/locationForm';
-import type { NewLocationInput, SavedLocation } from '@/features/saved/useSavedLocations';
+import { useSavedLocations, type NewLocationInput, type SavedLocation } from '@/features/saved/useSavedLocations';
 
 /** Add or edit a locally saved location, with optional real place-name lookup. */
 export function LocationDialog({
@@ -35,6 +35,7 @@ function LocationForm({
   onSave: (input: NewLocationInput) => void;
   initial: SavedLocation | null;
 }) {
+  const { locations } = useSavedLocations();
   const [values, setValues] = useState({
     label: initial?.label ?? '',
     placeName: initial?.placeName ?? '',
@@ -61,6 +62,24 @@ function LocationForm({
     const parsed = parseLocationForm(values);
     if (!parsed.ok) {
       setErrors(parsed.errors);
+      return;
+    }
+    const duplicate = locations.find((place) => {
+      if (place.id === initial?.id) return false;
+      const sameCoords =
+        parsed.value.latitude !== null &&
+        parsed.value.longitude !== null &&
+        place.latitude !== null &&
+        place.longitude !== null &&
+        Math.abs(place.latitude - parsed.value.latitude) < 0.0001 &&
+        Math.abs(place.longitude - parsed.value.longitude) < 0.0001;
+      const sameLabel = place.label.trim().toLowerCase() === parsed.value.label.toLowerCase();
+      return sameCoords || sameLabel;
+    });
+    if (duplicate) {
+      setErrors({
+        label: `A saved location already exists: “${duplicate.label}”. Edit it instead, or use a different name.`,
+      });
       return;
     }
     onSave(parsed.value);
@@ -135,7 +154,7 @@ function LocationForm({
             htmlFor="location-place"
             hint="Optional · search to fill coordinates"
             className="sm:col-span-2"
-            help="Geocoding is sent only when you press Search. Results are cached in memory for 24 hours."
+            help="Multiple places can share a name. Check the region, country and population before you choose. Geocoding is sent only when you press Search, and results are cached in memory for 24 hours."
           >
             <div className="flex flex-col gap-2 sm:flex-row">
               <Input
