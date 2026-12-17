@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.3.0] — 2026-12-17 — Functional improvements, live location intelligence and country/air restores
+
+### Added
+- Debounced live Open-Meteo place suggestions in the location dialog (300 ms), combobox/listbox keyboard navigation, loading/error/empty states, timezone/country/population details, saved-duplicate markers and manual coordinates.
+- Live modeled air quality from Open-Meteo Air Quality (CAMS) on the Air Quality page, global dashboard and personal dashboard, with explicit "Modeled estimate, not a station measurement" labelling and US AQI category helper.
+- Country explorer restored on a pinned public REST Countries dataset snapshot (250 profiles, jsDelivr with raw GitHub fallback): search, region filter, comparison table, full profile, flags, attribution.
+- Optional server routes for OpenAQ stations (`VITE_AIR_STATIONS_ENDPOINT` + `OPENAQ_API_KEY`) and REST Countries v5 (`VITE_COUNTRIES_ENDPOINT` + `RESTCOUNTRIES_API_KEY`).
+- `migrations/0001_init.sql` (D1/SQLite schema including `air_quality_hourly` and country calling codes), `scripts/setup.sh`, `scripts/test-all.sh`, `scripts/capture-qa.mjs`, and 8 live QA screenshots in `docs/screenshots/qa/`.
+
+### Fixed
+- Location-input focus loss: the `Dialog` open effect depended on `onClose`, so every parent rerender (dashboard clock, provider updates) restored focus and moved it to the first dialog button. The effect now depends only on `open`, keeps `onClose` in a ref and focuses `[data-autofocus]` first.
+- Country profiles now show population, timezones and calling codes (the initial `world-countries` package lacked population/timezones; replaced with the full REST Countries snapshot).
+
+### Changed
+- Central saved-location store now persists timezone, country, country code, admin1 and population (version 2) and is shared by every page.
+- Worker `/api/air` fetches OpenAQ locations plus latest measurements, normalizes PM2.5/PM10 and calculates haversine distance; worker tests now 12.
+- UI copy on landing, about, privacy and sidebar reflects live air/country data and optional credentialed services.
+- Dashboard clock now shows Indian Standard Time (`Asia/Kolkata`, 24-hour format) and keeps updating in real time; API timestamps and data logic are unchanged.
+- Documentation updated: README, architecture, integrations, environment variables, testing, limitations, database schema, implementation status, and new report `docs/qa/functional-improvements-report.md`.
+
+### Verification
+- Typecheck, lint, 98 Vitest tests, 12 worker tests, 24 Python tests, production build and 164/164 Playwright checks pass (0 console errors). Live capture confirmed Hyderabad geocoding/focus, modeled air quality and country explorer with real providers.
+
 ## [Unreleased] — 2026-12-17 — Python intelligence service and public deployment audit
 
 ### Added

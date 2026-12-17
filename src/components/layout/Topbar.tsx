@@ -17,12 +17,12 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const current = findNavItem(location.pathname);
   const now = useClock();
-  const utcLabel = new Intl.DateTimeFormat('en-GB', {
+  const istLabel = new Intl.DateTimeFormat('en-GB', {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
     hour12: false,
-    timeZone: 'UTC',
+    timeZone: 'Asia/Kolkata',
   }).format(now);
 
   useEffect(() => {
@@ -70,9 +70,9 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
               Demo mode
             </Badge>
           ) : null}
-          <span className="ap-numeric mr-2 hidden items-center gap-1.5 text-[10.5px] text-dim lg:inline-flex" title="Coordinated Universal Time">
+          <span className="ap-numeric mr-2 hidden items-center gap-1.5 text-[10.5px] text-dim lg:inline-flex" title="Indian Standard Time">
             <span className="size-1.5 rounded-full bg-ok/80" aria-hidden />
-            {utcLabel} UTC
+            {istLabel} IST
           </span>
           <button
             type="button"

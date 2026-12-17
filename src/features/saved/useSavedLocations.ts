@@ -2,20 +2,29 @@ import { useCallback, useEffect, useState } from 'react';
 import { readJSON, STORAGE_KEYS, writeJSON } from '@/lib/storage';
 
 /**
- * Phase 1 location store. It lives in localStorage behind one module so that
- * Phase 2 can replace the persistence layer with the API without touching the
- * pages or the components.
+ * Central saved-location store. Every page (dashboard, globe, map, weather,
+ * air quality, personal dashboard, saved locations) reads and writes the same
+ * localStorage record, so one selected place is used everywhere.
+ *
+ * The record shape is versioned so a later server persistence layer can be
+ * added without touching the pages.
  */
 
 export interface SavedLocation {
   id: string;
   /** Display name chosen by the user. */
   label: string;
-  /** Free-text place the user typed. Not geocoded yet. */
+  /** Resolved place name (city, region, country) chosen from geocoding. */
   placeName?: string;
   latitude: number | null;
   longitude: number | null;
   note?: string;
+  /** IANA timezone returned by the geocoder, when available. */
+  timezone?: string;
+  country?: string;
+  countryCode?: string;
+  admin1?: string;
+  population?: number | null;
   createdAt: number;
 }
 
@@ -32,6 +41,11 @@ export interface NewLocationInput {
   latitude?: number | null;
   longitude?: number | null;
   note?: string;
+  timezone?: string;
+  country?: string;
+  countryCode?: string;
+  admin1?: string;
+  population?: number | null;
 }
 
 const EVENT = 'atlaspulse:locations-changed';
@@ -45,6 +59,18 @@ function cleanText(value: unknown, max: number): string | undefined {
 
 function cleanCoordinate(value: unknown, limit: number): number | null {
   return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= limit ? value : null;
+}
+
+function optionalMetadata(input: Pick<NewLocationInput, 'timezone' | 'country' | 'countryCode' | 'admin1' | 'population'>) {
+  return {
+    ...(cleanText(input.timezone, 64) ? { timezone: cleanText(input.timezone, 64) } : {}),
+    ...(cleanText(input.country, 80) ? { country: cleanText(input.country, 80) } : {}),
+    ...(cleanText(input.countryCode, 2) ? { countryCode: cleanText(input.countryCode, 2) } : {}),
+    ...(cleanText(input.admin1, 80) ? { admin1: cleanText(input.admin1, 80) } : {}),
+    ...(typeof input.population === 'number' && Number.isFinite(input.population)
+      ? { population: input.population }
+      : {}),
+  };
 }
 
 function sanitiseLocation(raw: unknown): SavedLocation | null {
@@ -65,6 +91,15 @@ function sanitiseLocation(raw: unknown): SavedLocation | null {
     latitude: hasPair ? latitude : null,
     longitude: hasPair ? longitude : null,
     ...(cleanText(candidate['note'], 120) ? { note: cleanText(candidate['note'], 120) } : {}),
+    ...optionalMetadata({
+      timezone: cleanText(candidate['timezone'], 64),
+      country: cleanText(candidate['country'], 80),
+      countryCode: cleanText(candidate['countryCode'], 2),
+      admin1: cleanText(candidate['admin1'], 80),
+      population: typeof candidate['population'] === 'number' && Number.isFinite(candidate['population'])
+        ? candidate['population']
+        : undefined,
+    }),
     createdAt: typeof candidate['createdAt'] === 'number' ? candidate['createdAt'] : 0,
   };
 }
@@ -143,6 +178,7 @@ export function useSavedLocations() {
       latitude: input.latitude ?? null,
       longitude: input.longitude ?? null,
       ...(input.note?.trim() ? { note: input.note.trim() } : {}),
+      ...optionalMetadata(input),
       createdAt: Date.now(),
     };
     const current = load();
@@ -169,6 +205,7 @@ export function useSavedLocations() {
   const update = useCallback((id: string, input: NewLocationInput) => {
     const current = load();
     if (!current.items.some((item) => item.id === id)) return;
+    const metadata = optionalMetadata(input);
     persist({
       ...current,
       items: current.items.map((item) =>
@@ -180,6 +217,11 @@ export function useSavedLocations() {
               latitude: input.latitude ?? null,
               longitude: input.longitude ?? null,
               ...(input.note?.trim() ? { note: input.note.trim() } : { note: undefined }),
+              timezone: metadata.timezone,
+              country: metadata.country,
+              countryCode: metadata.countryCode,
+              admin1: metadata.admin1,
+              ...(metadata.population !== undefined ? { population: metadata.population } : { population: undefined }),
             }
           : item,
       ),

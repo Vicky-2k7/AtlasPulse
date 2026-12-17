@@ -138,6 +138,7 @@ Reason: requested, no key, no cost. Must show attribution and must not proxy til
 ### ADR-006: Country data snapshotted into D1
 Reason: REST Countries v3.1 is dead (verified) and v5 requires a key with a 1,000 request/month free quota. A daily snapshot uses 1–2 requests per day and makes the country explorer independent of the provider being up.
 Trade-off: country data can be up to 24 h old; UI shows the snapshot time.
+Current implementation (2026-12-17): the browser loads a pinned public REST Countries dataset snapshot (`countriesV3.1.json`, 250 records, ODbL 1.0) from jsDelivr with a raw GitHub fallback and a 24 h in-memory cache. It contains population, timezones and calling codes. The D1 snapshot table and optional credential-bearing `/api/countries` route remain the server target.
 
 ## 6. Risks that changed the design
 
@@ -159,12 +160,13 @@ Sections 1–6 describe the original intended design. The current code uses a sm
 | `src/` | TypeScript + React | Browser UI, provider clients, local state, Demo Mode, deterministic Demo Intelligence engine |
 | `server/worker.mjs` | JavaScript (Worker/Node) | Optional runtime: static assets with SPA fallback, `/api/health`, `/api/countries`, `/api/air`, proxy for intelligence |
 | `services/intelligence/` | Python 3 (standard library) | Live AI backend: fetch public facts, build grounded prompts, call an OpenAI-compatible model, validate output, serve answers and Daily Briefing |
-| `scripts/`, `server/worker.test.mjs` | JavaScript (Node) | Browser verification, screenshots, worker tests |
+| `scripts/`, `server/worker.test.mjs` | JavaScript (Node) + Bash | Browser verification, live/audit screenshots, worker tests, setup and full check scripts |
+| `migrations/0001_init.sql` | SQL (D1/SQLite) | Target persistent schema: users, preferences, saved locations, widgets, AI history, cache, country/news/earthquake snapshots, air-quality history, rate limits |
 | `services/intelligence/tests/` | Python | Service, grounding, fact and HTTP tests |
 
 Communication:
 
-- Browser → public providers: direct HTTPS in live mode; no external calls in Demo Mode.
+- Browser → public providers: direct HTTPS in live mode (weather, geocoding, modeled CAMS air quality, public country dataset snapshot, currency, news, earthquakes, APOD, tiles); no external calls in Demo Mode. Optional OpenAQ stations go through the Node worker `/api/air` so the key stays server-side.
 - Browser → intelligence: JSON POST `{question}` or `{type:"briefing"}` to `VITE_INTELLIGENCE_ENDPOINT`, with the response contract in `src/features/intelligence/types.ts`. The endpoint may be the Python service directly (with CORS from `ALLOWED_ORIGINS`) or the Node worker.
 - Node worker → Python: when `INTELLIGENCE_SERVICE_URL` is set, `/api/intelligence` and `/api/briefing` forward the request body and preserve the status/JSON response. Without it they return `503 NOT_CONFIGURED`.
 - Python → providers/model: fetches GDELT, USGS, Frankfurter and NASA APOD facts, prompts the model for JSON, drops facts with unknown `sourceId`s, and returns live-shaped JSON.

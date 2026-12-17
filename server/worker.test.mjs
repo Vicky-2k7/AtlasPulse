@@ -140,6 +140,37 @@ test('intelligence returns 502 when the Python service fails or returns invalid 
   assert.equal((await invalid.json()).error, 'UPSTREAM_ERROR');
 });
 
+test('air route returns nearby stations with distance and latest PM2.5/PM10 readings', async () => {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url, options });
+    if (url.includes('/locations?')) {
+      return new Response(JSON.stringify({ results: [
+        { id: 7, name: 'Hyderabad Central', country: { name: 'India' }, coordinates: { latitude: 17.39, longitude: 78.48 } },
+      ] }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ results: [{ locationId: 7, sensors: [
+      { id: 1, parameter: { name: 'pm25', units: 'µg/m³' }, latest: { value: 33.9, datetime: { utc: '2026-12-17T08:00:00Z' } } },
+      { id: 2, parameter: { name: 'pm10', units: 'µg/m³' }, latest: { value: 37.4, datetime: { utc: '2026-12-17T08:00:00Z' } } },
+    ] }] }), { status: 200 });
+  };
+  const response = await handleApi(
+    jsonRequest('/api/air?lat=17.385&lon=78.4867&radius=25000'),
+    { OPENAQ_API_KEY: 'test-key', OPENAQ_BASE_URL: 'https://openaq.example/v3' },
+    fetchImpl,
+  );
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.meta.kind, 'ground-station-measurements');
+  assert.equal(body.data.length, 1);
+  assert.equal(body.data[0].name, 'Hyderabad Central');
+  assert.equal(body.data[0].pm25, 33.9);
+  assert.equal(body.data[0].pm10, 37.4);
+  assert.equal(body.data[0].measuredAt, '2026-12-17T08:00:00Z');
+  assert.ok(body.data[0].distanceKm < 1);
+  assert.equal(calls[0].options.headers['X-API-Key'], 'test-key');
+});
+
 test('worker serves assets, SPA fallback and JSON API 404s', async () => {
   const env = { ASSETS: fakeAssets() };
 

@@ -308,26 +308,29 @@ export function demoApod(): ApodRecord {
 }
 
 const DEMO_PLACES: readonly PlaceCandidate[] = [
-  { id: 1, name: 'Hyderabad', latitude: 17.38405, longitude: 78.45636, country: 'India', countryCode: 'IN', admin1: 'Telangana', population: 6_993_262 },
-  { id: 2, name: 'Hyderabad', latitude: 25.39689, longitude: 68.37718, country: 'Pakistan', countryCode: 'PK', admin1: 'Sindh', population: 1_921_275 },
-  { id: 3, name: 'London', latitude: 51.50853, longitude: -0.12574, country: 'United Kingdom', countryCode: 'GB', admin1: 'England', population: 8_961_989 },
-  { id: 4, name: 'New York', latitude: 40.71427, longitude: -74.00597, country: 'United States', countryCode: 'US', admin1: 'New York', population: 8_804_190 },
-  { id: 5, name: 'Tokyo', latitude: 35.6895, longitude: 139.69171, country: 'Japan', countryCode: 'JP', admin1: 'Tokyo', population: 8_336_599 },
-  { id: 6, name: 'Sydney', latitude: -33.86785, longitude: 151.20732, country: 'Australia', countryCode: 'AU', admin1: 'New South Wales', population: 5_312_163 },
-  { id: 7, name: 'Paris', latitude: 48.85341, longitude: 2.3488, country: 'France', countryCode: 'FR', admin1: 'Île-de-France', population: 2_138_551 },
-  { id: 8, name: 'Delhi', latitude: 28.65195, longitude: 77.23149, country: 'India', countryCode: 'IN', admin1: 'Delhi', population: 10_927_900 },
-  { id: 9, name: 'Mumbai', latitude: 19.07283, longitude: 72.88261, country: 'India', countryCode: 'IN', admin1: 'Maharashtra', population: 12_691_836 },
-  { id: 10, name: 'Berlin', latitude: 52.52437, longitude: 13.41053, country: 'Germany', countryCode: 'DE', admin1: 'Berlin', population: 3_426_354 },
+  { id: 1, name: 'Hyderabad', latitude: 17.38405, longitude: 78.45636, country: 'India', countryCode: 'IN', admin1: 'Telangana', timezone: 'Asia/Kolkata', population: 6_993_262 },
+  { id: 2, name: 'Hyderabad', latitude: 25.39689, longitude: 68.37718, country: 'Pakistan', countryCode: 'PK', admin1: 'Sindh', timezone: 'Asia/Karachi', population: 1_921_275 },
+  { id: 3, name: 'London', latitude: 51.50853, longitude: -0.12574, country: 'United Kingdom', countryCode: 'GB', admin1: 'England', timezone: 'Europe/London', population: 8_961_989 },
+  { id: 4, name: 'New York', latitude: 40.71427, longitude: -74.00597, country: 'United States', countryCode: 'US', admin1: 'New York', timezone: 'America/New_York', population: 8_804_190 },
+  { id: 5, name: 'Tokyo', latitude: 35.6895, longitude: 139.69171, country: 'Japan', countryCode: 'JP', admin1: 'Tokyo', timezone: 'Asia/Tokyo', population: 8_336_599 },
+  { id: 6, name: 'Sydney', latitude: -33.86785, longitude: 151.20732, country: 'Australia', countryCode: 'AU', admin1: 'New South Wales', timezone: 'Australia/Sydney', population: 5_312_163 },
+  { id: 7, name: 'Paris', latitude: 48.85341, longitude: 2.3488, country: 'France', countryCode: 'FR', admin1: 'Île-de-France', timezone: 'Europe/Paris', population: 2_138_551 },
+  { id: 8, name: 'New Delhi', latitude: 28.63576, longitude: 77.22445, country: 'India', countryCode: 'IN', admin1: 'Delhi', timezone: 'Asia/Kolkata', population: 317_797 },
+  { id: 9, name: 'Delhi', latitude: 28.65195, longitude: 77.23149, country: 'India', countryCode: 'IN', admin1: 'Delhi', timezone: 'Asia/Kolkata', population: 10_927_900 },
+  { id: 10, name: 'Bengaluru', latitude: 12.97194, longitude: 77.59369, country: 'India', countryCode: 'IN', admin1: 'Karnataka', timezone: 'Asia/Kolkata', population: 8_443_675 },
+  { id: 11, name: 'Mumbai', latitude: 19.07283, longitude: 72.88261, country: 'India', countryCode: 'IN', admin1: 'Maharashtra', timezone: 'Asia/Kolkata', population: 12_691_836 },
+  { id: 12, name: 'Berlin', latitude: 52.52437, longitude: 13.41053, country: 'Germany', countryCode: 'DE', admin1: 'Berlin', timezone: 'Europe/Berlin', population: 3_426_354 },
 ];
 
 export function demoPlaces(query: string): PlaceCandidate[] {
   const needle = query.trim().toLowerCase();
   if (needle.length < 2) return [];
+  const alias = needle === 'bangalore' ? 'bengaluru' : needle;
   return DEMO_PLACES.filter(
     (place) =>
-      place.name.toLowerCase().includes(needle) ||
-      place.country.toLowerCase().includes(needle) ||
-      place.admin1.toLowerCase().includes(needle),
+      place.name.toLowerCase().includes(alias) ||
+      place.country.toLowerCase().includes(alias) ||
+      place.admin1.toLowerCase().includes(alias),
   ).slice(0, 10);
 }
 

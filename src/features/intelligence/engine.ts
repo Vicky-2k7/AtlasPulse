@@ -38,8 +38,8 @@ export const INTELLIGENCE_SOURCES: readonly IntelligenceSource[] = [
   { id: 'weather', label: 'Weather', provider: 'Open-Meteo', detail: 'Current conditions and forecasts', live: true },
   { id: 'quakes', label: 'Earthquakes', provider: 'USGS', detail: 'Recent seismic events', live: true },
   { id: 'currency', label: 'Reference rates', provider: 'Frankfurter', detail: 'Daily blended official rates', live: true },
-  { id: 'countries', label: 'Country profiles', provider: 'REST Countries v5', detail: 'Needs a server key in live mode', live: false },
-  { id: 'air', label: 'Air quality', provider: 'OpenAQ', detail: 'Needs a server key in live mode', live: false },
+  { id: 'countries', label: 'Country profiles', provider: 'REST Countries dataset', detail: 'Public dataset via jsDelivr; server v5 key optional', live: true },
+  { id: 'air', label: 'Air quality', provider: 'Open-Meteo Air Quality', detail: 'Modeled CAMS estimate; OpenAQ stations need a server key', live: true },
   { id: 'space', label: 'Space', provider: 'NASA APOD', detail: 'Astronomy picture of the day', live: true },
 ];
 

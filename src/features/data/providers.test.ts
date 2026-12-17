@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearProviderCache, ProviderError } from '@/features/data/client';
 import { setDemoMode } from '@/features/demo/mode';
-import { getApod, getCurrencyHistory, getCurrencyRate, getCurrencyTable, getEarthquakes, getNews, getWeather, searchPlaces } from '@/features/data/providers';
+import { getAirQuality, getApod, getCountries, getCurrencyHistory, getCurrencyRate, getCurrencyTable, getEarthquakes, getNews, getWeather, searchPlaces } from '@/features/data/providers';
 
 function jsonResponse(data: unknown) {
   return new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
@@ -166,6 +166,78 @@ describe('public provider adapters', () => {
     expect(apod.data?.url).toBe('https://assets.science.nasa.gov/apod/aurora.mp4');
   });
 
+  it('normalizes Open-Meteo modeled air quality and keeps modeled values separate', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({
+      timezone: 'Asia/Kolkata',
+      current_units: { pm10: 'μg/m³', pm2_5: 'μg/m³', us_aqi: 'USAQI', ozone: 'μg/m³', nitrogen_dioxide: 'μg/m³' },
+      current: { time: '2026-12-17T13:30', pm10: 37.4, pm2_5: 33.9, us_aqi: 121, ozone: 148, nitrogen_dioxide: 1.3 },
+      hourly: {
+        time: ['2026-12-16T12:00', '2026-12-17T12:00', '2026-12-17T13:00', '2026-12-17T14:00'],
+        pm2_5: [20.1, 30.2, 33.9, 35.0],
+        pm10: [30.1, 35.2, 37.4, 39.0],
+      },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await getAirQuality(17.384, 78.4867);
+
+    expect(result.data.timezone).toBe('Asia/Kolkata');
+    expect(result.data.current).toMatchObject({ pm25: 33.9, pm10: 37.4, usAqi: 121, ozone: 148, nitrogenDioxide: 1.3 });
+    expect(result.data.series.length).toBe(3);
+    expect(result.data.series.at(-1)).toEqual({ time: '2026-12-17T13:00', pm25: 33.9, pm10: 37.4 });
+    const requestUrl = new URL(fetchMock.mock.calls[0]?.[0] as string);
+    expect(requestUrl.hostname).toBe('air-quality-api.open-meteo.com');
+    expect(requestUrl.searchParams.get('latitude')).toBe('17.384');
+    expect(requestUrl.searchParams.get('timezone')).toBe('auto');
+    expect(() => getAirQuality(91, 0)).toThrow('Enter a valid latitude and longitude.');
+  });
+
+  it('loads and normalizes the public country dataset, with flags and calling codes', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse([
+      {
+        name: { common: 'India', official: 'Republic of India' },
+        cca2: 'IN',
+        cca3: 'IND',
+        capital: ['New Delhi'],
+        region: 'Asia',
+        subregion: 'Southern Asia',
+        population: 1_428_627_663,
+        area: 3_287_263,
+        languages: { hin: 'Hindi', eng: 'English' },
+        currencies: { INR: { name: 'Indian rupee', symbol: '₹' } },
+        timezones: ['UTC+05:30'],
+        idd: { root: '+9', suffixes: ['1'] },
+        borders: ['BGD', 'PAK'],
+        latlng: [20, 77],
+        flags: { png: 'https://flagcdn.com/w320/in.png' },
+      },
+    ]));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await getCountries();
+
+    expect(result.data).toHaveLength(1);
+    expect(result.data[0]).toMatchObject({
+      cca2: 'IN',
+      cca3: 'IND',
+      name: 'India',
+      officialName: 'Republic of India',
+      capital: ['New Delhi'],
+      region: 'Asia',
+      population: 1_428_627_663,
+      area: 3_287_263,
+      languages: ['Hindi', 'English'],
+      currencies: ['INR — Indian rupee'],
+      borders: ['BGD', 'PAK'],
+      coordinates: { latitude: 20, longitude: 77 },
+      callingCodes: ['+91'],
+      flag: '🇮🇳',
+      flagUrl: 'https://flagcdn.com/w320/in.png',
+    });
+    expect(fetchMock.mock.calls[0]?.[0]).toContain('restcountries/restcountries@');
+    expect(fetchMock.mock.calls[0]?.[0]).toContain('countriesV3.1.json');
+  });
+
   it('serves built-in demo data without calling the network in demo mode', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
@@ -177,6 +249,8 @@ describe('public provider adapters', () => {
     const news = await getNews('', 'all', '24h');
     const apod = await getApod('2026-12-16');
     const places = await searchPlaces('Hyderabad');
+    const air = await getAirQuality(17.385, 78.4867);
+    const countries = await getCountries();
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(weather.demo).toBe(true);
@@ -186,5 +260,10 @@ describe('public provider adapters', () => {
     expect(news.data[0]?.domain).toBe('demo.atlaspulse.example');
     expect(apod.data?.url).toBe('/demo-apod.svg');
     expect(places.data[0]?.country).toBe('India');
+    expect(places.data[0]?.timezone).toBe('Asia/Kolkata');
+    expect(air.demo).toBe(true);
+    expect(air.data.current.pm25).toBeGreaterThan(0);
+    expect(countries.demo).toBe(true);
+    expect(countries.data.length).toBeGreaterThan(0);
   });
 });

@@ -43,14 +43,15 @@ const sections: LegalSection[] = [
       <>
         <p>
           Map tiles are requested directly from OpenStreetMap, which receives your IP address and the map area
-          you view. When you search a place, the query is sent to Open-Meteo geocoding. Weather coordinates go to
-          Open-Meteo; currency pairs go to Frankfurter; news terms and filters go to GDELT; earthquake filters go
-          to USGS; and an APOD date goes to NASA. Each provider also receives your IP address.
+          you view. When you search a place, the query is sent to Open-Meteo geocoding. Weather and air-quality
+          coordinates go to Open-Meteo; currency pairs go to Frankfurter; news terms and filters go to GDELT;
+          earthquake filters go to USGS; an APOD date goes to NASA; and the country dataset is loaded from jsDelivr
+          with a raw GitHub fallback. Each provider also receives your IP address.
         </p>
         <p>
-          These public-source requests currently run from your browser. REST Countries v5 and OpenAQ are not
-          called because their keys are not configured; credentials must be added to a server-side integration,
-          never to browser code. The assistant and account services are not active.
+          These public-source requests currently run from your browser. OpenAQ station measurements are not
+          called because the server key is not configured; credentials must be added to a server-side
+          integration, never to browser code. The assistant and account services are not active in this build.
         </p>
       </>
     ),
@@ -74,9 +75,9 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          The assistant does not send prompts to a model in this build. A future model integration would need
-          to identify the provider and disclose the request contents, retention and deletion behavior before
-          it is enabled. No model credential is configured.
+          In the default Demo Mode the assistant does not send prompts to a model; it answers locally from the
+          built-in dataset. If an operator configures a live endpoint, prompts go to that server and its model
+          provider, whose details must be disclosed before public use. No model credential is configured here.
         </p>
       </>
     ),
@@ -130,8 +131,8 @@ export function Privacy() {
       eyebrow="Legal · Privacy"
       title="Privacy policy"
       description="What AtlasPulse stores, what it sends, and what it refuses to collect."
-      updated="14 December 2026"
-      notice="Draft for a pre-launch build. No accounts, analytics or AI calls exist yet."
+      updated="17 December 2026"
+      notice="Draft for a pre-launch build. No accounts, analytics or live AI calls are active by default."
       sections={sections}
     />
   );

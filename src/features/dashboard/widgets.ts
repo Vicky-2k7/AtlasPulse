@@ -64,9 +64,9 @@ export const WIDGETS: WidgetMeta[] = [
   {
     id: 'air',
     title: 'Air quality',
-    description: 'PM2.5 and PM10 from the nearest station',
-    provider: 'OpenAQ',
-    phase: 'Server key required',
+    description: 'Modeled PM2.5, PM10 and US AQI for the selected place',
+    provider: 'Open-Meteo Air Quality (CAMS)',
+    phase: 'Active',
     icon: Wind,
     span: 'sm',
   },

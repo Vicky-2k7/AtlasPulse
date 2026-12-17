@@ -11,6 +11,8 @@ These values are compiled into the browser bundle. They must not contain secrets
 | `VITE_TILE_URL` | No | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | Raster tile template used by Leaflet |
 | `VITE_TILE_ATTRIBUTION` | No | OpenStreetMap attribution link | Attribution HTML rendered in the map |
 | `VITE_INTELLIGENCE_ENDPOINT` | No | empty | URL that receives AtlasPulse Intelligence requests. Use the Python service directly (`http://127.0.0.1:8788/api/intelligence`) or a same-origin worker path (`/api/intelligence` in production with `INTELLIGENCE_SERVICE_URL` set). When empty, AtlasPulse Intelligence and the Daily Briefing run in Demo Mode and call no model. |
+| `VITE_COUNTRIES_ENDPOINT` | No | empty | Optional same-origin server route (for example `/api/countries`) that uses `RESTCOUNTRIES_API_KEY`. When empty, the browser loads the public REST Countries dataset snapshot via jsDelivr (raw GitHub fallback), which needs no key. |
+| `VITE_AIR_STATIONS_ENDPOINT` | No | empty | Optional same-origin worker route (for example `/api/air`) for OpenAQ ground-station measurements. When empty, the Air Quality page shows setup instructions and makes no station request; modeled Open-Meteo CAMS estimates still load. |
 
 Set optional public overrides in `.env.local` in the project root, then restart Vite. Tile attribution must comply with the selected tile provider's terms.
 
@@ -59,8 +61,8 @@ Demo Mode is a local preference (`atlaspulse.preferences`, `demoMode`), switched
 
 ## Status
 
-- Live and working without credentials: Open-Meteo, Frankfurter, GDELT (fixture in local browser checks), USGS, NASA APOD, OpenStreetMap tiles.
-- Credential-dependent and untested with real keys: REST Countries v5, OpenAQ v3, live Python AI service routes.
+- Live and working without credentials: Open-Meteo (weather, geocoding, modeled CAMS air quality), REST Countries public dataset snapshot (jsDelivr/raw GitHub), Frankfurter, GDELT (fixture in local browser checks), USGS, NASA APOD, OpenStreetMap tiles.
+- Optional and untested with real keys: OpenAQ v3 via `/api/air` (`OPENAQ_API_KEY`), REST Countries v5 override via `/api/countries` (`RESTCOUNTRIES_API_KEY`), live Python AI service routes.
 - No credential is required to run the prototype, the demo engine or any test suite.
 - `.env.local` and `.env` are git-ignored; `.env.example` contains placeholders only.
 
@@ -69,3 +71,4 @@ Demo Mode is a local preference (`atlaspulse.preferences`, `demoMode`), switched
 - Never place an API key in `VITE_*`, frontend source, browser storage, test fixtures or chat.
 - `/api/health` (worker) and `/health` (Python) report configuration status without exposing values.
 - No `.env` or secret file is present in the repository.
+- The public dataset snapshot URL and the jsDelivr/flagcdn hosts can be changed only in source; they contain no secret.

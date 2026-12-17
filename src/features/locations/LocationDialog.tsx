@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { Check, Compass, Info, MapPin, Search } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Compass, Info, Loader2, MapPin, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -10,7 +10,30 @@ import { useProviderData } from '@/features/data/useProviderData';
 import { parseLocationForm } from '@/features/locations/locationForm';
 import { useSavedLocations, type NewLocationInput, type SavedLocation } from '@/features/saved/useSavedLocations';
 
-/** Add or edit a locally saved location, with optional real place-name lookup. */
+const DEBOUNCE_MS = 300;
+
+interface PlaceDetails {
+  timezone?: string;
+  country?: string;
+  countryCode?: string;
+  admin1?: string;
+  population?: number | null;
+}
+
+function placeLabel(place: PlaceCandidate): string {
+  return [place.name, place.admin1, place.country].filter(Boolean).join(', ');
+}
+
+function samePlace(a: SavedLocation, place: PlaceCandidate): boolean {
+  return (
+    a.latitude !== null &&
+    a.longitude !== null &&
+    Math.abs(a.latitude - place.latitude) < 0.0001 &&
+    Math.abs(a.longitude - place.longitude) < 0.0001
+  );
+}
+
+/** Add or edit a locally saved location, with live geocoding suggestions. */
 export function LocationDialog({
   open,
   onClose,
@@ -23,7 +46,14 @@ export function LocationDialog({
   initial?: SavedLocation | null;
 }) {
   if (!open) return null;
-  return <LocationForm onClose={onClose} onSave={onSave} initial={initial} />;
+  return (
+    <LocationForm
+      onClose={onClose}
+      onSave={onSave}
+      initial={initial}
+      key={initial?.id ?? 'new'}
+    />
+  );
 }
 
 function LocationForm({
@@ -43,18 +73,52 @@ function LocationForm({
     longitude: initial?.longitude !== null && initial?.longitude !== undefined ? String(initial.longitude) : '',
     note: initial?.note ?? '',
   });
+  const [details, setDetails] = useState<PlaceDetails>({
+    ...(initial?.timezone ? { timezone: initial.timezone } : {}),
+    ...(initial?.country ? { country: initial.country } : {}),
+    ...(initial?.countryCode ? { countryCode: initial.countryCode } : {}),
+    ...(initial?.admin1 ? { admin1: initial.admin1 } : {}),
+    ...(initial?.population !== undefined && initial?.population !== null ? { population: initial.population } : {}),
+  });
   const [errors, setErrors] = useState<Partial<Record<keyof typeof values, string>>>({});
-  const [lookupQuery, setLookupQuery] = useState('');
   const [lookupInputError, setLookupInputError] = useState<string | null>(null);
-  const loadPlaces = useCallback((signal: AbortSignal) => searchPlaces(lookupQuery, signal), [lookupQuery]);
+  // Text typed into the city search box. `debouncedQuery` drives the request.
+  const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    if (!suggestionsOpen) return;
+    const trimmed = query.trim();
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(trimmed.length >= 2 ? trimmed : '');
+      setActiveIndex(-1);
+    }, DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [query, suggestionsOpen]);
+
+  const loadPlaces = useCallback((signal: AbortSignal) => searchPlaces(debouncedQuery, signal), [debouncedQuery]);
   const placeSearch = useProviderData(
-    lookupQuery ? `open-meteo-geocoding:${lookupQuery.toLocaleLowerCase()}` : null,
+    debouncedQuery.length >= 2 ? `open-meteo-geocoding:${debouncedQuery.toLocaleLowerCase()}` : null,
     loadPlaces,
   );
+
+  const results = useMemo(() => placeSearch.data ?? [], [placeSearch.data]);
+  const showResults = suggestionsOpen && debouncedQuery.length >= 2;
+  const tooShort = suggestionsOpen && query.trim().length > 0 && query.trim().length < 2;
+
+  useEffect(() => {
+    if (activeIndex < 0) return;
+    const node = listRef.current?.querySelector<HTMLElement>(`[data-active="true"]`);
+    node?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex]);
 
   const update = (key: keyof typeof values, value: string) => {
     setValues((current) => ({ ...current, [key]: value }));
     setErrors((current) => ({ ...current, [key]: undefined }));
+    if (key === 'latitude' || key === 'longitude') setDetails({});
   };
 
   const submit = (event: React.FormEvent) => {
@@ -82,24 +146,12 @@ function LocationForm({
       });
       return;
     }
-    onSave(parsed.value);
+    onSave({ ...parsed.value, ...details });
     onClose();
   };
 
-  const searchPlace = () => {
-    const query = values.placeName.trim();
-    if (query.length < 2) {
-      setLookupInputError('Enter at least two characters to search for a place.');
-      setLookupQuery('');
-      return;
-    }
-    setLookupInputError(null);
-    if (query.toLocaleLowerCase() === lookupQuery.toLocaleLowerCase()) placeSearch.refresh();
-    else setLookupQuery(query);
-  };
-
   const selectPlace = (place: PlaceCandidate) => {
-    const label = [place.name, place.admin1, place.country].filter(Boolean).join(', ');
+    const label = placeLabel(place);
     setValues((current) => ({
       ...current,
       label: current.label.trim() ? current.label : place.name,
@@ -107,16 +159,66 @@ function LocationForm({
       latitude: String(place.latitude),
       longitude: String(place.longitude),
     }));
-    setErrors((current) => ({ ...current, latitude: undefined, longitude: undefined }));
-    setLookupQuery('');
+    setDetails({
+      ...(place.timezone ? { timezone: place.timezone } : {}),
+      ...(place.country ? { country: place.country } : {}),
+      ...(place.countryCode ? { countryCode: place.countryCode } : {}),
+      ...(place.admin1 ? { admin1: place.admin1 } : {}),
+      ...(place.population !== null ? { population: place.population } : {}),
+    });
+    setErrors((current) => ({ ...current, placeName: undefined, latitude: undefined, longitude: undefined }));
+    setLookupInputError(null);
+    setQuery(label);
+    setDebouncedQuery('');
+    setSuggestionsOpen(false);
+    setActiveIndex(-1);
   };
+
+  const submitManualSearch = () => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      if (trimmed.length > 0) setLookupInputError('Enter at least two characters to search for a place.');
+      return;
+    }
+    setLookupInputError(null);
+    setSuggestionsOpen(true);
+    if (trimmed === debouncedQuery) placeSearch.refresh();
+    else setDebouncedQuery(trimmed);
+  };
+
+  const onSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown') {
+      if (!showResults || results.length === 0) return;
+      event.preventDefault();
+      setActiveIndex((current) => Math.min(current + 1, results.length - 1));
+    } else if (event.key === 'ArrowUp') {
+      if (!showResults || results.length === 0) return;
+      event.preventDefault();
+      setActiveIndex((current) => Math.max(current - 1, 0));
+    } else if (event.key === 'Enter') {
+      const chosen = showResults && activeIndex >= 0 ? results[activeIndex] : showResults ? results[0] : undefined;
+      if (chosen) {
+        event.preventDefault();
+        selectPlace(chosen);
+      }
+    } else if (event.key === 'Escape') {
+      if (showResults) {
+        event.preventDefault();
+        event.stopPropagation();
+        setSuggestionsOpen(false);
+        setActiveIndex(-1);
+      }
+    }
+  };
+
+  const loading = showResults && placeSearch.status === 'loading';
 
   return (
     <Dialog
       open
       onClose={onClose}
       title={initial ? 'Edit location' : 'Add a location'}
-      description="Saved in this browser. No account or API key is needed for this step."
+      description="Saved in this browser. Place search uses public Open-Meteo geocoding and needs no key."
       className="max-w-xl"
     >
       <form onSubmit={submit} className="space-y-4">
@@ -124,8 +226,8 @@ function LocationForm({
           <div className="flex items-start gap-2 text-[11px] leading-relaxed text-muted">
             <Info className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
             <span>
-              Place-name search fills coordinates from Open-Meteo geocoding. Saved places stay in this browser; the
-              search provider does not receive your note or display name.
+              Type a city name to see matching places with their region and country. Choose one to fill latitude,
+              longitude and timezone. The search provider does not receive your note or display name.
             </span>
           </div>
         </div>
@@ -136,9 +238,10 @@ function LocationForm({
               id="location-label"
               value={values.label}
               onChange={(event) => update('label', event.target.value)}
-              placeholder="e.g. Lisbon — home"
+              placeholder="e.g. Hyderabad — home"
               autoComplete="off"
               autoFocus
+              data-autofocus
               aria-invalid={errors.label ? true : undefined}
               aria-describedby={errors.label ? 'location-label-error' : undefined}
             />
@@ -152,68 +255,138 @@ function LocationForm({
           <Field
             label="City or place"
             htmlFor="location-place"
-            hint="Optional · search to fill coordinates"
+            hint="Search to fill coordinates"
             className="sm:col-span-2"
-            help="Multiple places can share a name. Check the region, country and population before you choose. Geocoding is sent only when you press Search, and results are cached in memory for 24 hours."
+            help="Suggestions appear as you type (300 ms debounce), with keyboard navigation: ↑ ↓ to move, Enter to choose, Esc to hide. Results are cached in memory for 24 hours."
           >
             <div className="flex flex-col gap-2 sm:flex-row">
               <Input
                 id="location-place"
-                value={values.placeName}
+                value={query}
                 onChange={(event) => {
-                  update('placeName', event.target.value);
+                  setQuery(event.target.value);
+                  setSuggestionsOpen(true);
                   setLookupInputError(null);
-                  setLookupQuery('');
+                  setActiveIndex(-1);
                 }}
-                placeholder="e.g. Lisbon, Portugal"
+                onKeyDown={onSearchKeyDown}
+                placeholder="Start typing a city, e.g. Hyderabad"
                 autoComplete="off"
+                role="combobox"
+                aria-expanded={showResults}
+                aria-controls="location-suggestions"
+                aria-autocomplete="list"
+                aria-activedescendant={activeIndex >= 0 ? `location-option-${activeIndex}` : undefined}
                 aria-invalid={errors.placeName || lookupInputError ? true : undefined}
                 aria-describedby={lookupInputError ? 'location-search-error' : undefined}
               />
-              <Button type="button" variant="secondary" onClick={searchPlace} disabled={placeSearch.status === 'loading'} icon={<Search className="size-3.5" aria-hidden />}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={submitManualSearch}
+                disabled={loading}
+                icon={loading ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Search className="size-3.5" aria-hidden />}
+              >
                 Search
               </Button>
             </div>
+            {values.placeName && !showResults ? (
+              <p className="text-[11px] text-muted">
+                Selected place: <span className="text-ink">{values.placeName}</span>
+                {details.timezone ? ` · timezone ${details.timezone}` : ''}
+              </p>
+            ) : null}
             {errors.placeName ? (
               <p role="alert" className="text-[11px] text-danger">
                 {errors.placeName}
               </p>
             ) : null}
-            {lookupInputError ? <p id="location-search-error" role="alert" className="text-[11px] text-danger">{lookupInputError}</p> : null}
-            {lookupQuery ? (
+            {tooShort ? (
+              <p className="text-[11px] text-dim">Keep typing — enter at least 2 characters to see suggestions.</p>
+            ) : null}
+            {lookupInputError ? (
+              <p id="location-search-error" role="alert" className="text-[11px] text-danger">
+                {lookupInputError}
+              </p>
+            ) : null}
+            {showResults ? (
               <div className="mt-2 rounded-md border border-line bg-surface/70">
                 <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
-                  <span className="text-[10.5px] text-dim">Results for “{lookupQuery}” · Open-Meteo geocoding</span>
+                  <span className="text-[10.5px] text-dim">
+                    Places matching “{debouncedQuery || query.trim()}” · Open-Meteo geocoding
+                  </span>
                   {placeSearch.stale ? <Badge tone="warn">Cached</Badge> : null}
                 </div>
                 {placeSearch.status === 'loading' ? <LoadingState label="Searching place names" rows={2} /> : null}
-                {placeSearch.error ? <ErrorState code={placeSearch.error.code} description={placeSearch.error.message} onRetry={placeSearch.refresh} /> : null}
-                {placeSearch.warning ? <p className="mx-3 mb-2 rounded border border-warn/30 bg-warn/10 px-2 py-1.5 text-[10.5px] text-warn">Using cached places: {placeSearch.warning}</p> : null}
-                {placeSearch.status === 'ready' && placeSearch.data?.length === 0 ? (
-                  <EmptyState icon={<MapPin className="size-4" aria-hidden />} title="No matching places" description="Try a longer city, region or country name." />
+                {placeSearch.error ? (
+                  <ErrorState
+                    code={placeSearch.error.code}
+                    description={placeSearch.error.message}
+                    onRetry={placeSearch.refresh}
+                  />
                 ) : null}
-                {placeSearch.data?.length ? (
-                  <ul className="max-h-48 divide-y divide-line overflow-y-auto">
-                    {placeSearch.data.map((place) => (
-                      <li key={`${place.id}-${place.latitude}-${place.longitude}`}>
-                        <button type="button" onClick={() => selectPlace(place)} className="w-full px-3 py-2.5 text-left transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none">
-                          <span className="block text-[11.5px] font-medium text-ink">{[place.name, place.admin1, place.country].filter(Boolean).join(', ')}</span>
-                          <span className="ap-numeric mt-0.5 block text-[10px] text-dim">{place.latitude.toFixed(4)}, {place.longitude.toFixed(4)}{place.population ? ` · population ${place.population.toLocaleString('en')}` : ''}</span>
-                        </button>
-                      </li>
-                    ))}
+                {placeSearch.warning ? (
+                  <p className="mx-3 mb-2 rounded border border-warn/30 bg-warn/10 px-2 py-1.5 text-[10.5px] text-warn">
+                    Using cached places: {placeSearch.warning}
+                  </p>
+                ) : null}
+                {placeSearch.status === 'ready' && results.length === 0 ? (
+                  <EmptyState
+                    icon={<MapPin className="size-4" aria-hidden />}
+                    title="No matching places"
+                    description="Try a longer city, region or country name, or enter coordinates manually below."
+                  />
+                ) : null}
+                {results.length > 0 ? (
+                  <ul
+                    id="location-suggestions"
+                    ref={listRef}
+                    role="listbox"
+                    aria-label="Place suggestions"
+                    className="max-h-56 divide-y divide-line overflow-y-auto"
+                  >
+                    {results.map((place, index) => {
+                      const label = placeLabel(place);
+                      const alreadySaved = locations.some((saved) => samePlace(saved, place) || saved.label === place.name);
+                      return (
+                        <li key={`${place.id}-${place.latitude}-${place.longitude}`}>
+                          <button
+                            type="button"
+                            id={`location-option-${index}`}
+                            role="option"
+                            aria-selected={index === activeIndex}
+                            data-active={index === activeIndex ? 'true' : undefined}
+                            onMouseEnter={() => setActiveIndex(index)}
+                            onClick={() => selectPlace(place)}
+                            className={`w-full px-3 py-2.5 text-left transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none ${
+                              index === activeIndex ? 'bg-surface-2' : ''
+                            }`}
+                          >
+                            <span className="flex items-center gap-1.5">
+                              <span className="block text-[11.5px] font-medium text-ink">{label}</span>
+                              {alreadySaved ? <Badge tone="warn">Saved</Badge> : null}
+                            </span>
+                            <span className="ap-numeric mt-0.5 block text-[10px] text-dim">
+                              {place.latitude.toFixed(4)}, {place.longitude.toFixed(4)}
+                              {place.timezone ? ` · ${place.timezone}` : ''}
+                              {place.population ? ` · population ${place.population.toLocaleString('en')}` : ''}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 ) : null}
               </div>
             ) : null}
           </Field>
 
-          <Field label="Latitude" htmlFor="location-lat" hint="-90 to 90" help="Decimal degrees, e.g. 38.7223">
+          <Field label="Latitude" htmlFor="location-lat" hint="-90 to 90" help="Decimal degrees, e.g. 17.3841">
             <Input
               id="location-lat"
               value={values.latitude}
               onChange={(event) => update('latitude', event.target.value)}
-              placeholder="38.7223"
+              placeholder="17.3841"
               inputMode="decimal"
               autoComplete="off"
               aria-invalid={errors.latitude ? true : undefined}
@@ -225,12 +398,12 @@ function LocationForm({
             ) : null}
           </Field>
 
-          <Field label="Longitude" htmlFor="location-lon" hint="-180 to 180" help="Decimal degrees, e.g. -9.1393">
+          <Field label="Longitude" htmlFor="location-lon" hint="-180 to 180" help="Decimal degrees, e.g. 78.4867">
             <Input
               id="location-lon"
               value={values.longitude}
               onChange={(event) => update('longitude', event.target.value)}
-              placeholder="-9.1393"
+              placeholder="78.4867"
               inputMode="decimal"
               autoComplete="off"
               aria-invalid={errors.longitude ? true : undefined}
@@ -258,10 +431,18 @@ function LocationForm({
           </Field>
         </div>
 
+        {details.timezone || details.country ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface-2/50 px-3 py-2 text-[10.5px] text-muted">
+            {details.country ? <Badge tone="neutral">{details.countryCode ? `${details.countryCode} · ` : ''}{details.country}</Badge> : null}
+            {details.timezone ? <Badge tone="ok">Timezone: {details.timezone}</Badge> : null}
+            {details.population ? <span>Population {details.population.toLocaleString('en')}</span> : null}
+          </div>
+        ) : null}
+
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed border-line px-3 py-2">
           <span className="inline-flex items-center gap-1.5 text-[10.5px] text-dim">
             <Compass className="size-3.5" aria-hidden />
-            Tip: copy coordinates from the map page.
+            Coordinates are optional for advanced manual entry.
           </span>
           <span className="inline-flex items-center gap-1.5 text-[10.5px] text-dim">
             <Check className="size-3.5" aria-hidden />

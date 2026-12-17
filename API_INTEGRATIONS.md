@@ -7,13 +7,15 @@ Updated 2026-12-17. In live mode, requests from the browser go directly to publi
 | Provider | Use in AtlasPulse | Authentication | Current status | Cache |
 | --- | --- | --- | --- | --- |
 | Open-Meteo Forecast | Current weather, hourly and daily forecast | None | Live in browser; response validated | 15 min, memory only |
-| Open-Meteo Geocoding | Explicit place search in the location dialog | None | Live in browser; user selects a result | 24 h, memory only |
+| Open-Meteo Geocoding | Debounced live place suggestions in the location dialog | None | Live in browser (verified for Hyderabad on 2026-12-17); user selects a result | 24 h, memory only |
+| Open-Meteo Air Quality (CAMS) | Modeled PM2.5, PM10, US AQI and hourly series | None | Live in browser (verified 2026-12-17); labelled "Modeled estimate, not a station measurement" | 30 min, memory only |
 | Frankfurter v2 | Blended reference rates, conversion, table and history | None | Live in browser; contributors and dates preserved | 6 h, memory only |
 | GDELT Context 2.0 | News search with matching context | None | Live implementation; browser checks use a fixture because DNS failed locally on 2026-12-17 | 10 min, memory only |
 | USGS FDSN | Earthquake list, statistics, map layer and globe | None | Live in browser; GeoJSON normalized | 5 min, memory only |
 | NASA APOD WordPress feed | Astronomy image/video/embed by date | None | Live in browser; media resolved from feed fields | 3 h, memory only |
-| REST Countries v5 | Country search and profiles | Bearer key | Credential-dependent. Live page shows setup state; Demo Mode shows labelled sample profiles. Worker route implemented, untested with a key | None |
-| OpenAQ v3 | Air-quality stations and readings | `X-API-Key` | Credential-dependent. Live page shows setup state; Demo Mode shows labelled sample readings. Worker route implemented, untested with a key | None |
+| REST Countries dataset snapshot | 250 country profiles (search, region filter, comparison, flags) | None | Live in browser via jsDelivr with raw GitHub fallback (verified 2026-12-17) | 24 h, memory only |
+| REST Countries v5 (optional) | Optional server-route override for country profiles | Bearer key | Optional; worker `/api/countries` implemented, untested with a key. Public dataset is the default | None |
+| OpenAQ v3 (optional) | Ground-station PM2.5/PM10 measurements near a place | `X-API-Key` | Optional; worker `/api/air` implemented, untested with a key. Unconfigured state shows `OPENAQ_API_KEY` setup instructions; Demo Mode shows labelled sample readings | None |
 | AI model (AtlasPulse Intelligence) | Grounded answers and Daily Briefing | Server credential | Demo engine works with no model. Python service (`services/intelligence/`) implements live grounded answers; Node worker proxies when `INTELLIGENCE_SERVICE_URL` is set. Live model route untested, no model called | Demo: none; live: none |
 | OpenStreetMap raster tiles | Interactive map base | None | Live in browser with attribution | Provider controlled |
 
@@ -44,8 +46,9 @@ Demo Mode is not a live feed and must not be presented as one.
 ### Open-Meteo
 
 - Forecast: `https://api.open-meteo.com/v1/forecast` with current, hourly and daily fields, coordinates and automatic timezone.
-- Geocoding: `https://geocoding-api.open-meteo.com/v1/search`; the user submits a place query and chooses a result before coordinates are saved.
-- Response fields are validated before use. Weather and geocoding data are attributed in the UI. Weather page shows the location's local time from the returned timezone and the device clock.
+- Geocoding: `https://geocoding-api.open-meteo.com/v1/search`; the dialog debounces typing by 300 ms, shows live suggestions with region, country, timezone and population, supports arrow keys/Enter/Escape, marks already-saved duplicates and lets the user choose a result (or enter coordinates manually) before saving.
+- Air quality: `https://air-quality-api.open-meteo.com/v1/air-quality` with `current=pm10,pm2_5,us_aqi,ozone,nitrogen_dioxide` and hourly `pm2_5,pm10`, `timezone=auto`. Values are CAMS global model estimates, not ground-station measurements, and the UI says so on every reading. US AQI categories use the provider value only.
+- Response fields are validated before use. Weather, geocoding and air-quality data are attributed in the UI. Weather page shows the location's local time from the returned timezone and the device clock.
 - The [pricing page](https://open-meteo.com/en/pricing) lists the free Standard API as non-commercial with attribution. Commercial use requires a subscription. No paid plan is configured.
 
 ### Frankfurter
@@ -80,20 +83,28 @@ Demo Mode is not a live feed and must not be presented as one.
 - Leaflet requests tiles from `https://tile.openstreetmap.org/{z}/{x}/{y}.png` by default; visible attribution links to OpenStreetMap contributors. Configurable with `VITE_TILE_URL` and `VITE_TILE_ATTRIBUTION`.
 - Follow the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/). No service-level guarantee; not a bulk/offline source. OpenStreetMap data is under ODbL.
 
+### REST Countries dataset (public live source)
+
+- `https://cdn.jsdelivr.net/gh/restcountries/restcountries@bfadee4f951682c29970e53677707bc558e80b74/src/main/resources/countriesV3.1.json`, falling back to the same pinned file on `raw.githubusercontent.com` if jsDelivr fails.
+- This pinned REST Countries v3.1 dataset snapshot contains 250 records with name, official name, ISO codes, capital, region, subregion, population, area, languages, currencies, timezones, calling codes, borders, coordinates, flag emoji and flag image URL (flagcdn). The smaller `world-countries` npm package leaves out population and timezones, so it is not used.
+- No key is needed. The country explorer searches, filters by region, compares and shows full profiles; rows and profile cards show source attribution (ODbL 1.0).
+- The REST Countries public API itself is deprecated/keyed; the snapshot is a static dataset, so population values can lag current estimates and are labelled as a snapshot.
+
 ## Credential-dependent providers
 
-### REST Countries v5
+### REST Countries v5 (optional server route)
 
-- v3.1 is deprecated; v5 requires a key (no-key probe returned 401 in earlier checks).
+- v3.1 API is deprecated; v5 requires a key (no-key probe returned 301 to a legacy deprecation payload).
 - `server/worker.mjs` implements `GET /api/countries?q=` with `Authorization: Bearer RESTCOUNTRIES_API_KEY`, normalizes the response and filters by query. Without the key it returns 503 `NOT_CONFIGURED`.
-- Not tested with a real key. In live mode without a configured route the country explorer shows its setup explanation and no dead search control. Demo Mode shows eight labelled sample profiles.
+- Optional: set `VITE_COUNTRIES_ENDPOINT=/api/countries` to prefer this route over the public dataset snapshot. Not tested with a real key. Demo Mode shows eight labelled sample profiles.
 - Review the official [REST Countries documentation](https://restcountries.com/) for schema, quota and terms.
 
-### OpenAQ v3
+### OpenAQ v3 (optional ground stations)
 
-- Calls need `X-API-Key`; no-key probe returned 401 in earlier checks.
-- `server/worker.mjs` implements `GET /api/air?lat=&lon=&radius=` with `X-API-Key: OPENAQ_API_KEY`, coordinate validation and radius bounds. Without the key it returns 503.
-- Not tested with a real key. Live mode shows the setup state; Demo Mode shows a labelled demo station reading and chart. Verify current rate limits and dataset licences via [OpenAQ documentation](https://docs.openaq.org/).
+- Calls need `X-API-Key`; no-key probe returned 401 in earlier checks. Modeled Open-Meteo CAMS estimates work without it.
+- `server/worker.mjs` implements `GET /api/air?lat=&lon=&radius=` with `X-API-Key: OPENAQ_API_KEY`, coordinate validation and radius bounds; it fetches `locations` and each location's `latest`, normalizes PM2.5/PM10 and adds haversine distance.
+- Set `VITE_AIR_STATIONS_ENDPOINT=/api/air` so the Air Quality page can request nearby stations through the worker without exposing the key. When unset, the station panel says not configured and lists the exact setup steps without sending a failed request.
+- Not tested with a real key. Demo Mode shows a labelled demo station reading and chart. Verify current API shape, rate limits and dataset licences via [OpenAQ documentation](https://docs.openaq.org/).
 
 ### AI model (Python service)
 
@@ -113,4 +124,4 @@ Demo Mode is not a live feed and must not be presented as one.
 
 ## Probe evidence
 
-Live public-provider probes ran from this machine during the 2026-12-14 implementation check and were re-run where relevant on 2026-12-17. On 2026-12-17, `api.gdeltproject.org` failed DNS resolution; other public endpoints resolved. The NASA APOD WordPress feed returns 404 for today's date until that day's entry is published. The test suite exercises success, invalid response, timeout/retry, demo and stale-fallback behaviour with deterministic fixtures. Credentialed providers and the live AI route were not tested with keys; their unconfigured responses were tested locally. The Python intelligence service's live flow (fact collection, model request, response validation, HTTP answers and briefings) was tested with injected fake transports only, not against a real model or public host.
+Live public-provider probes ran from this machine during the 2026-12-14 implementation check and were re-run where relevant on 2026-12-17. On 2026-12-17, `api.gdeltproject.org` failed DNS resolution; other public endpoints resolved. Live probes confirmed Open-Meteo geocoding for Hyderabad (`id 1269843`, `17.38405, 78.45636`, `Asia/Kolkata`, `Telangana`, `India`), Open-Meteo Air Quality (`current.pm2_5`, `current.pm10`, `current.us_aqi`, `timezone Asia/Kolkata`) and the jsDelivr country snapshot (HTTP 200, ~1.47 MB, 250 records). A live browser capture (`scripts/capture-qa.mjs`) confirmed suggestions render while typing, selecting Hyderabad fills coordinates/timezone, and weather, air quality, country explorer, dashboard and mobile views render from real providers; screenshots are in `docs/screenshots/qa/`. The NASA APOD WordPress feed returns 404 for today's date until that day's entry is published. The test suite exercises success, invalid response, timeout/retry, demo and stale-fallback behaviour with deterministic fixtures. Credentialed providers (OpenAQ key, REST Countries v5 server route, live AI model) were not tested with keys; their unconfigured responses were tested locally. The Python intelligence service's live flow (fact collection, model request, response validation, HTTP answers and briefings) was tested with injected fake transports only, not against a real model or public host.
