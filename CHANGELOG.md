@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased] — 2026-12-17 — Private website links and documentation cleanup
+
+### Changed
+- Removed website access links from the README and documentation: no Vercel deployment URLs, localhost URLs, preview links, Live Demo buttons or Run It links remain.
+- Updated deployment notes: the Vercel deployment requires authorised Vercel Authentication across all deployment URLs, including production, and the repository stays public as a portfolio showcase without publishing the website URL.
+- Cleared the website URL from the GitHub repository About section.
+
+### Verification
+- Unauthenticated requests to the production deployment return `302` to the Vercel sign-in flow.
+- Documentation link scan found no deployment, preview or localhost URLs in the README, documentation files or `.env.example`.
+
 ## [0.3.0] — 2026-12-17 — Functional improvements, live location intelligence and country/air restores
 
 ### Added
@@ -41,14 +52,12 @@
   choice live only in the Python service.
 - Environment docs, architecture, deployment, API integration, testing, status and limitation docs now
   describe the TypeScript + Node + Python split and their JSON-over-HTTP communication.
-- README now lists the Vercel production URL `https://atlas-pulse-umber.vercel.app` with its current
-  protection status and links to the new Python service documentation.
+- README now describes the Vercel production deployment and its protection status and links to the new Python service documentation.
 
 ### Audit findings
-- Public Vercel deployment `https://atlas-pulse-umber.vercel.app` returned `302` to `vercel.com/sso-api`
-  and an unauthenticated browser landed on the Vercel login page. Production protection must be
-  changed to Standard Protection (or off) in the Vercel dashboard; no Vercel credentials exist in the
-  workspace. Documented in `DEPLOYMENT.md`.
+- The Vercel production deployment returned `302` to the Vercel sign-in flow and an unauthenticated
+  browser cannot load the app. Vercel Authentication protects all deployment URLs, including
+  production; no Vercel credentials exist in the workspace. Documented in `DEPLOYMENT.md`.
 - README internal links, anchors and external links were checked; all 12 external documentation links
   returned 200/202, and internal file links exist.
 - The earlier audit work (including `vercel.json`) is committed on `origin/main` as `c249592`; this
@@ -58,7 +67,7 @@
 ### Verification
 - TypeScript tests 94, Node worker tests 11, Python tests 24, typecheck and lint pass.
 - Local Python service + worker proxy run verified `/health` 200, CORS 204 and unconfigured 503 JSON.
-- No live model was called; the Vercel protection change and deployment were not done.
+- No live model was called; the Vercel protection settings were not changed.
 
 ## [Unreleased] — 2026-12-17 — Functional audit, Demo Mode and AtlasPulse Intelligence
 

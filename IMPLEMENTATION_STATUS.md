@@ -17,6 +17,7 @@ Detail report: [docs/qa/functional-improvements-report.md](docs/qa/functional-im
 - [x] Updated UI copy (landing, about, privacy, sidebar), README and all affected docs.
 - [x] Captured 8 live-mode browser screenshots in `docs/screenshots/qa/`.
 - [x] Dashboard clock displays Indian Standard Time (`Asia/Kolkata`, 24-hour format, updating in real time); API timestamps and data logic are unchanged.
+- [x] Removed website access links from README and docs; the Vercel deployment requires Vercel Authentication for all deployment URLs, including production.
 
 ## Earlier passes (committed at `c249592`)
 
@@ -36,7 +37,7 @@ Detail report: [docs/qa/functional-improvements-report.md](docs/qa/functional-im
 - [x] `node scripts/verify-ui.mjs`: 164 of 164 checks pass, 0 console errors, exit 0.
 - [x] `node scripts/capture-qa.mjs`: exit 0 against real providers; focus held while typing Hyderabad; coordinates `17.38405, 78.45636`; timezone `Asia/Kolkata` visible; 8 screenshots saved.
 - [x] Live probes: Open-Meteo geocoding, Open-Meteo Air Quality and jsDelivr REST Countries snapshot returned HTTP 200 on 2026-12-17.
-- [ ] Public Vercel production deployment accessible without sign-in (blocked: Vercel Authentication/protection is on; no Vercel access in workspace; current production also predates this pass).
+- [x] Vercel production deployment requires sign-in: `/`, `/dashboard` and `/settings` return `302` to the Vercel authentication flow. All deployment URLs, including production, must stay protected.
 - [ ] OpenAQ station key, optional REST Countries v5 server route and live AI model tested with real credentials.
 
 ## Eight-resource status
@@ -54,7 +55,7 @@ Detail report: [docs/qa/functional-improvements-report.md](docs/qa/functional-im
 
 ## Remaining work before production release
 
-- [ ] User review, then commit/push/deploy; change Vercel production protection so the public URL loads without sign-in.
+- [ ] Keep Vercel Authentication enabled for all deployment URLs, including production, and keep deployment links out of the repository.
 - [ ] Configure server secrets for OpenAQ, optional REST Countries v5 and the Python AI model; test live paths.
 - [ ] Deploy the Python service to a Python host and set `VITE_INTELLIGENCE_ENDPOINT` or `INTELLIGENCE_SERVICE_URL`.
 - [ ] Apply `migrations/0001_init.sql` to a D1 database if server persistence is enabled.

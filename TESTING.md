@@ -18,7 +18,7 @@ bash scripts/test-all.sh        # typecheck + lint + unit + worker + Python + bu
 bash scripts/setup.sh           # install dependencies and report runtimes
 ```
 
-`BASE_URL` overrides the default `http://127.0.0.1:5173` for the browser scripts. The Python command uses `python`; use `python3` or `py` on systems where that is the launcher.
+`BASE_URL` overrides the default local dev server origin for the browser scripts. The Python command uses `python`; use `python3` or `py` on systems where that is the launcher.
 
 ## 2. Results (2026-12-17)
 
@@ -115,13 +115,13 @@ Older sets remain in `docs/screenshots/` and `docs/screenshots/redesign/`.
 ## 8. Manifest and link audit
 
 - `README.md` internal links and screenshot folder checks: see [docs/AUDIT_REPORT.md](docs/AUDIT_REPORT.md).
-- Vercel deployment check on 2026-12-17: `https://atlas-pulse-umber.vercel.app` returned 302 to `vercel.com/sso-api` and an unauthenticated browser landed on the Vercel login page. The deployment is not publicly accessible until protection is changed. See [DEPLOYMENT.md](DEPLOYMENT.md#2-public-vercel-deployment).
+- Vercel deployment check on 2026-12-17: unauthenticated requests to `/`, `/dashboard` and `/settings` returned `302` to the Vercel sign-in flow. Vercel Authentication protects all deployment URLs, including production. The repository publishes no deployment or preview link. See [DEPLOYMENT.md](DEPLOYMENT.md#2-vercel-deployment-access).
 
 ## 9. Deliberate limits and environment notes
 
 - `api.gdeltproject.org` did not resolve on the audit machine; browser checks use the GDELT fixture. The Python fact collector uses the same source and was tested only with fake transport here.
 - Optional credentialed providers (OpenAQ v3, REST Countries v5 server route) and the live AI model route could not be tested without keys. Only their unconfigured 503/JSON behaviour and (for the worker/Python) configured code paths with fake transports were tested. The public country dataset snapshot and Open-Meteo modeled air quality are tested live.
-- No live model was called. The Python HTTP server was tested on localhost only, not on a public host.
+- No live model was called. The Python HTTP server was tested locally only, not on a public host.
 - A browser smoke check against the local Python service with no model configured confirmed the cross-origin preflight (204) and the visible server-not-configured error (503). The successful live-answer path was covered only by unit/HTTP tests with fake transports.
 - No real hosting target was available; hosting fallback was checked by reading the files and calling the worker module locally.
 - Vision, colour contrast and motion are reviewed by screenshot and token choice; no automated axe run exists.

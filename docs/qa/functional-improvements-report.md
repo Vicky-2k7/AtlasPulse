@@ -117,7 +117,7 @@ Never place any key in `VITE_*`, browser source, localStorage or chat.
 
 ## 10. Screenshots (live providers)
 
-Captured by `scripts/capture-qa.mjs` against `http://127.0.0.1:5173` with no provider fixtures:
+Captured by `scripts/capture-qa.mjs` against the local Vite dev server with no provider fixtures:
 
 - `docs/screenshots/qa/01-location-suggestions.png` — typing Hyderabad, live suggestions including Telangana/India and Pakistani Hyderabad, focus retained.
 - `02-location-resolved.png` — selected place with coordinates and timezone (`Asia/Kolkata`).
@@ -130,10 +130,10 @@ Captured by `scripts/capture-qa.mjs` against `http://127.0.0.1:5173` with no pro
 
 ## 11. Remaining limitations
 
-- The approved changes are committed and pushed to `main`. Vercel deployment and protection status are verified separately; if the public URL still redirects to the Vercel login page, Deployment Protection must be changed in the Vercel dashboard.
+- The approved changes are committed and pushed to `main`. The Vercel deployment is private and requires Vercel Authentication for all deployment URLs, including production; the repository does not publish deployment or preview links.
 - OpenAQ station measurements, optional REST Countries v5 route and live AI model are untested with real credentials.
 - `api.gdeltproject.org` did not resolve on this machine during the audit; GDELT browser tests use a fixture.
 - Country figures come from a static snapshot and can lag current estimates; the UI labels them as a snapshot.
 - Saved places/preferences remain browser-local (localStorage); `migrations/0001_init.sql` is the target schema and is not applied to any database yet.
-- Python AI service is localhost-tested only; no Python host is configured.
+- Python AI service is tested locally only; no Python host is configured.
 - No screen-reader/contrast/cross-browser audit beyond the existing viewport and keyboard checks; provider terms and trademark review remain release gates.
