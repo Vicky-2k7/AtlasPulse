@@ -8,7 +8,7 @@ AtlasPulse is a global intelligence and discovery web app. Public sources power 
 
 The data pipeline validates API responses, caches results and distinguishes missing data from offline examples. Country records come from a pinned REST Countries snapshot (ODbL 1.0). Offline examples in `src/features/demo/demoData.ts` are illustrative. Check the source and timestamp before interpreting a displayed value.
 
-The project uses Python and HTTP for the intelligence service. The React and TypeScript interface, Leaflet maps and provider integrations were developed with AI assistance. Earlier commits also credit Codebuff.
+The project uses Python and HTTP for the intelligence service. The React and TypeScript interface, Leaflet maps and provider integrations were developed with AI assistance.
 
 ## What is implemented
 
