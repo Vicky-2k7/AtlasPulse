@@ -149,3 +149,25 @@ Trade-off: country data can be up to 24 h old; UI shows the snapshot time.
 ## 7. Non-goals for v1
 
 Realtime collaboration, push notifications, native apps, payment, user-uploaded media, multi-language UI, custom AI model training.
+
+## 8. Implemented language boundaries (2026-12-17)
+
+Sections 1–6 describe the original intended design. The current code uses a smaller, working split that keeps the same boundaries:
+
+| Component | Language | Responsibility |
+| --- | --- | --- |
+| `src/` | TypeScript + React | Browser UI, provider clients, local state, Demo Mode, deterministic Demo Intelligence engine |
+| `server/worker.mjs` | JavaScript (Worker/Node) | Optional runtime: static assets with SPA fallback, `/api/health`, `/api/countries`, `/api/air`, proxy for intelligence |
+| `services/intelligence/` | Python 3 (standard library) | Live AI backend: fetch public facts, build grounded prompts, call an OpenAI-compatible model, validate output, serve answers and Daily Briefing |
+| `scripts/`, `server/worker.test.mjs` | JavaScript (Node) | Browser verification, screenshots, worker tests |
+| `services/intelligence/tests/` | Python | Service, grounding, fact and HTTP tests |
+
+Communication:
+
+- Browser → public providers: direct HTTPS in live mode; no external calls in Demo Mode.
+- Browser → intelligence: JSON POST `{question}` or `{type:"briefing"}` to `VITE_INTELLIGENCE_ENDPOINT`, with the response contract in `src/features/intelligence/types.ts`. The endpoint may be the Python service directly (with CORS from `ALLOWED_ORIGINS`) or the Node worker.
+- Node worker → Python: when `INTELLIGENCE_SERVICE_URL` is set, `/api/intelligence` and `/api/briefing` forward the request body and preserve the status/JSON response. Without it they return `503 NOT_CONFIGURED`.
+- Python → providers/model: fetches GDELT, USGS, Frankfurter and NASA APOD facts, prompts the model for JSON, drops facts with unknown `sourceId`s, and returns live-shaped JSON.
+- If no `VITE_INTELLIGENCE_ENDPOINT` is configured, the browser uses Demo Mode and no server is called.
+
+Python is used for the AI/grounding backend because it is a server-side data-processing and model-orchestration task. UI code, provider clients and the existing worker stay in TypeScript/JavaScript. See `services/intelligence/README.md` for setup and tests.

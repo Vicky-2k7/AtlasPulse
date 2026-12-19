@@ -1,5 +1,42 @@
 # Changelog
 
+## [Unreleased] — 2026-12-17 — Python intelligence service and public deployment audit
+
+### Added
+- Python backend `services/intelligence/` (standard library only) for AtlasPulse Intelligence: public fact
+  collection (GDELT, USGS, Frankfurter, NASA APOD), grounded prompt building, OpenAI-compatible model
+  call, response validation with source-id grounding, `/health`, `/api/intelligence`, `/api/briefing`,
+  CORS allow-list and JSON error handling.
+- Python `unittest` suite (24 tests) with injected fake transports; no network calls or keys needed.
+- Permanent Node worker tests `server/worker.test.mjs` (11 tests) using `node:test`.
+- npm scripts `test:python` and `test:server`; setup/run instructions in `services/intelligence/README.md`.
+- .gitignore entries for Python bytecode and virtual environments.
+
+### Changed
+- `server/worker.mjs` now proxies `/api/intelligence` and `/api/briefing` to the Python service via
+  `INTELLIGENCE_SERVICE_URL`; the duplicate JavaScript model call was removed. Model keys and provider
+  choice live only in the Python service.
+- Environment docs, architecture, deployment, API integration, testing, status and limitation docs now
+  describe the TypeScript + Node + Python split and their JSON-over-HTTP communication.
+- README now lists the Vercel production URL `https://atlas-pulse-umber.vercel.app` with its current
+  protection status and links to the new Python service documentation.
+
+### Audit findings
+- Public Vercel deployment `https://atlas-pulse-umber.vercel.app` returned `302` to `vercel.com/sso-api`
+  and an unauthenticated browser landed on the Vercel login page. Production protection must be
+  changed to Standard Protection (or off) in the Vercel dashboard; no Vercel credentials exist in the
+  workspace. Documented in `DEPLOYMENT.md`.
+- README internal links, anchors and external links were checked; all 12 external documentation links
+  returned 200/202, and internal file links exist.
+- The earlier audit work (including `vercel.json`) is committed on `origin/main` as `c249592`; this
+  pass's Python service, worker proxy and doc updates are uncommitted. The deployment was still
+  protected (`302`) after `c249592` reached `origin/main`, so its deployed content was not inspected.
+
+### Verification
+- TypeScript tests 94, Node worker tests 11, Python tests 24, typecheck and lint pass.
+- Local Python service + worker proxy run verified `/health` 200, CORS 204 and unconfigured 503 JSON.
+- No live model was called; the Vercel protection change and deployment were not done.
+
 ## [Unreleased] — 2026-12-17 — Functional audit, Demo Mode and AtlasPulse Intelligence
 
 ### Added

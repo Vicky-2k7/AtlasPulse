@@ -1,8 +1,8 @@
 # AtlasPulse Audit Report
 
 Date: 2026-12-17
-Branch: `codex/atlaspulse-functional-upgrade` (uncommitted work on top of `564db99` / baseline `bbba401`)
-Scope: functional audit and stability fixes without a new visual redesign.
+Branch: `main` at `c249592` (earlier audit work is committed on `origin/main`; the Python service, worker proxy and doc updates from sections 8–9 are uncommitted). Baseline: `bbba401`.
+Scope: functional audit and stability fixes without a new visual redesign, then a multi-language backend addition and public deployment-link audit.
 
 ## 1. Summary
 
@@ -35,8 +35,9 @@ No commit, push or deployment was made. No API keys were requested, added or exp
   APOD), validation/retry/cache/stale logic, saved places, preferences, demo mode, demo intelligence
   engine, Daily Briefing, globe, map, routing, responsive overflow, settings reset and persistence.
 - **Implemented but credential-dependent (not tested with real keys):** REST Countries v5 and OpenAQ
-  worker routes; live AtlasPulse Intelligence and Daily Briefing worker routes. Without keys they
-  return `503 NOT_CONFIGURED`; the UI shows setup explanations or stays in Demo Mode.
+  worker routes; live AtlasPulse Intelligence and Daily Briefing routes (Python service, proxied by
+  the Node worker when `INTELLIGENCE_SERVICE_URL` is set). Without keys they return
+  `503 NOT_CONFIGURED`; the UI shows setup explanations or stays in Demo Mode.
 - **Demo-only content:** country profiles, air-quality readings and AI answers without a configured
   server. Every such surface is marked as Demo data.
 - **Hosting:** no host is connected and nothing was deployed. `server/worker.mjs` is the intended
@@ -158,3 +159,69 @@ Screenshots were visually spot-checked (globe/earthquake and intelligence captur
 - Accessibility was not audited with assistive technology or automated contrast tools; touch,
   cross-browser and real-device checks are limited to the Playwright Chromium suite.
 - Product name and domain are not cleared for trademark use.
+
+## 8. Multi-language architecture addendum (2026-12-17)
+
+Language distribution before this change: TypeScript/React frontend, JavaScript scripts and worker,
+CSS. The AI backend was a JavaScript proxy/route block with no separate data-processing service.
+
+Added: **Python** backend in `services/intelligence/` (standard library only, Python 3.10+). It is the
+single owner of the live AtlasPulse Intelligence flow: collect public facts, build grounded prompts,
+call an OpenAI-compatible model, validate JSON, drop ungrounded facts, and serve answers and the
+Daily Briefing over HTTP. This is a real backend/AI task, not a demonstration script.
+
+Boundaries and communication:
+
+- Browser (TypeScript) sends `{question}` or `{type:"briefing"}` JSON to `VITE_INTELLIGENCE_ENDPOINT`.
+  It can call the Python service directly (CORS via `ALLOWED_ORIGINS`) or call the Node worker.
+- Node worker (`server/worker.mjs`) proxies `/api/intelligence` and `/api/briefing` to
+  `INTELLIGENCE_SERVICE_URL` and preserves status and JSON. Without the URL it returns
+  `503 NOT_CONFIGURED`. The duplicate JavaScript model/fact code was removed.
+- Python calls public providers with `urllib`, then the model endpoint with the server-only key. Model
+  keys exist only in the Python process environment. Responses match `src/features/intelligence/engine.ts`.
+- Demo Mode in the browser is unchanged and never calls either server.
+
+Tests and results:
+
+- `python -m unittest discover -s services/intelligence/tests -t .`: 24 tests pass (facts, grounding,
+  service flow, HTTP/CORS/errors), using fake transports only.
+- `node --test server/worker.test.mjs`: 11 tests pass (health, 404/405, proxy, 502, body limits, SPA fallback).
+- Local integration run: Python `/health` 200; CORS preflight 204 for `http://127.0.0.1:5173`; unconfigured
+  `/api/intelligence` and `/api/briefing` return 503 through the worker proxy; invalid body returns 400.
+- Browser → Python check: Vite on `:5174` with `VITE_INTELLIGENCE_ENDPOINT=http://127.0.0.1:8788/api/intelligence`
+  and `ALLOWED_ORIGINS=http://127.0.0.1:5174`; asking a question in `/assistant` sent an OPTIONS preflight
+  (204) and POST (503); the UI showed "The AtlasPulse Intelligence service is not configured on the
+  server yet" and no Demo Mode banner appeared. The 503 network warnings were expected because no model
+  is configured.
+- No live model was called. No Python host was deployed. These are not verified with real credentials.
+
+## 9. README and deployment-link audit (2026-12-17)
+
+`README.md` was read end to end and every link, instruction, screenshot reference, documentation
+reference and feature claim was checked. There were no badges in the README before or after this
+audit.
+
+- **Live deployment link:** GitHub repository metadata lists the homepage as
+  `https://atlas-pulse-umber.vercel.app`. The README now preserves this URL in the header.
+- **Unauthenticated verification:** `curl` on `/` and other paths returned `302` with
+  `Location: https://vercel.com/sso-api?url=...`; an unauthenticated Chromium browser landed on
+  `https://vercel.com/login` (title "Login – Vercel"). The deployment is protected by Vercel
+  Authentication and is not publicly accessible. No Vercel credentials exist in the workspace, so the
+  protection setting could not be changed here. The README and [DEPLOYMENT.md](../DEPLOYMENT.md) state
+  this clearly and give the exact dashboard change: Vercel project → Settings → Deployment Protection →
+  Vercel Authentication → **Standard Protection** (or off). This keeps previews protected while making
+  production public.
+- **README links:** 12 external links (Vercel docs, Open-Meteo pricing, Frankfurter docs/methodology/license,
+  GDELT, USGS, NASA media guidelines, OSM tile policy, REST Countries, OpenAQ) returned HTTP 200/202;
+  the Vercel deployment URL returned 302 to the SSO login (documented above). All internal file/folder
+  links and anchors exist. The screenshot folder link `docs/screenshots/audit/` exists with 14 images.
+- **Installation/run instructions:** Node/npm commands match `package.json`; new `npm run test:server`,
+  `npm run test:python` and `python -m services.intelligence` match the added code. Python 3.10+ and
+  standard library are stated.
+- **Feature claims:** 20 routes, providers, Demo Mode, Python backend, worker proxy and hosting limits
+  match the inspected code and tests. Live model, credentialed providers and public Vercel access are
+  marked as untested or blocked.
+- **Deployment state:** the earlier audit files (including `vercel.json`) are committed and pushed to
+  `origin/main` as `c249592`; this pass's Python service, worker proxy and updated docs are uncommitted.
+  The production URL was still protected (`302` to Vercel Authentication) after `c249592` reached
+  `origin/main`, so the deployed page content could not be inspected.

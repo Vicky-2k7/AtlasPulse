@@ -14,7 +14,7 @@ Updated 2026-12-17. In live mode, requests from the browser go directly to publi
 | NASA APOD WordPress feed | Astronomy image/video/embed by date | None | Live in browser; media resolved from feed fields | 3 h, memory only |
 | REST Countries v5 | Country search and profiles | Bearer key | Credential-dependent. Live page shows setup state; Demo Mode shows labelled sample profiles. Worker route implemented, untested with a key | None |
 | OpenAQ v3 | Air-quality stations and readings | `X-API-Key` | Credential-dependent. Live page shows setup state; Demo Mode shows labelled sample readings. Worker route implemented, untested with a key | None |
-| AI model (AtlasPulse Intelligence) | Grounded answers and Daily Briefing | Server credential | Demo engine works with no model. Worker routes implemented for an OpenAI-compatible model; live route untested, no model called | Demo: none; live: none |
+| AI model (AtlasPulse Intelligence) | Grounded answers and Daily Briefing | Server credential | Demo engine works with no model. Python service (`services/intelligence/`) implements live grounded answers; Node worker proxies when `INTELLIGENCE_SERVICE_URL` is set. Live model route untested, no model called | Demo: none; live: none |
 | OpenStreetMap raster tiles | Interactive map base | None | Live in browser with attribution | Provider controlled |
 
 The browser cache has a 100-entry cap and is lost on page/module restart. When a provider fails after a cached value expires, the app may show the previous response with a stale label and warning. Live failures never silently switch to demo or fixture data.
@@ -35,7 +35,7 @@ Demo Mode is not a live feed and must not be presented as one.
 
 - The UI talks only to `src/features/intelligence/engine.ts`.
 - **Demo mode (default):** when `VITE_INTELLIGENCE_ENDPOINT` is empty, `askIntelligence` and `getDailyBriefing` return deterministic answers and a Daily Briefing labelled as demonstrations. No network request and no AI model call. Facts, sources, interpretation and disclaimer are shown separately.
-- **Live mode:** when `VITE_INTELLIGENCE_ENDPOINT` is set, the browser POSTs `{question}` or `{type:"briefing"}` to that endpoint. The server (`server/worker.mjs`) owns provider choice and keys. It retrieves public facts (GDELT news, USGS earthquakes, Frankfurter EUR/USD, NASA APOD), prompts an OpenAI-compatible model for JSON, validates the response, drops facts with unknown `sourceId` values and returns the answer. Missing server configuration returns `503 NOT_CONFIGURED` and the UI shows the server-not-configured error.
+- **Live mode:** when `VITE_INTELLIGENCE_ENDPOINT` is set, the browser POSTs `{question}` or `{type:"briefing"}` to that endpoint. The live backend is the Python service in `services/intelligence/` (standard library only). It owns provider choice and model keys. It retrieves public facts (GDELT news, USGS earthquakes, Frankfurter EUR/USD, NASA APOD), prompts an OpenAI-compatible model for JSON, validates the response, drops facts with unknown `sourceId` values and returns JSON matching `src/features/intelligence/engine.ts`. The endpoint can be the Python service directly (with CORS from `ALLOWED_ORIGINS`) or the Node worker, which proxies `/api/intelligence` and `/api/briefing` to Python when `INTELLIGENCE_SERVICE_URL` is set. Missing configuration returns `503 NOT_CONFIGURED` and the UI shows the server-not-configured error. The Python service was tested with injected fake transports; no live model was called.
 - The same Daily Briefing component appears on the personal dashboard (`/my-dashboard`).
 - No provider-selection cards are shown in the user UI. No API key is read or stored by the browser.
 
@@ -95,10 +95,13 @@ Demo Mode is not a live feed and must not be presented as one.
 - `server/worker.mjs` implements `GET /api/air?lat=&lon=&radius=` with `X-API-Key: OPENAQ_API_KEY`, coordinate validation and radius bounds. Without the key it returns 503.
 - Not tested with a real key. Live mode shows the setup state; Demo Mode shows a labelled demo station reading and chart. Verify current rate limits and dataset licences via [OpenAQ documentation](https://docs.openaq.org/).
 
-### AI model
+### AI model (Python service)
 
-- No model key is configured in this repository. No live model call was made during the audit.
-- The worker uses any OpenAI-compatible chat completions endpoint (`INTELLIGENCE_API_URL`, `INTELLIGENCE_API_KEY`, `INTELLIGENCE_MODEL`) with `response_format: json_object`. Responses are validated; unknown source ids are dropped; interpretation is separated from facts. See [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md).
+- No model key is configured in this repository. No live model call was made during the audit or tests.
+- `services/intelligence/` uses any OpenAI-compatible chat completions endpoint (`INTELLIGENCE_API_URL`, `INTELLIGENCE_API_KEY`, `INTELLIGENCE_MODEL`) with `response_format: json_object`, temperature 0.1 and a 30-second default timeout. Provider and model choice stay on the server. Responses are parsed as JSON; only facts with a known `sourceId` from the collected context are kept; briefing sections with unknown sources fall back to a valid context source; interpretation is separated from facts.
+- The service exposes `GET /health` (configuration status, no secrets), `POST /api/intelligence` (question, or briefing when `type` is `briefing`) and `POST /api/briefing`. Unknown routes return JSON 404; wrong methods return JSON 405; CORS allows only origins listed in `ALLOWED_ORIGINS`.
+- `server/worker.mjs` proxies `/api/intelligence` and `/api/briefing` to `INTELLIGENCE_SERVICE_URL`, preserving response status and JSON. Without that variable, the worker returns `503 NOT_CONFIGURED`.
+- See [services/intelligence/README.md](services/intelligence/README.md) and [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md) for setup.
 
 ## Shared request handling
 
@@ -110,4 +113,4 @@ Demo Mode is not a live feed and must not be presented as one.
 
 ## Probe evidence
 
-Live public-provider probes ran from this machine during the 2026-12-14 implementation check and were re-run where relevant on 2026-12-17. On 2026-12-17, `api.gdeltproject.org` failed DNS resolution; other public endpoints resolved. The NASA APOD WordPress feed returns 404 for today's date until that day's entry is published. The test suite exercises success, invalid response, timeout/retry, demo and stale-fallback behaviour with deterministic fixtures. Credentialed providers and the live AI route were not tested with keys; their unconfigured responses were tested locally.
+Live public-provider probes ran from this machine during the 2026-12-14 implementation check and were re-run where relevant on 2026-12-17. On 2026-12-17, `api.gdeltproject.org` failed DNS resolution; other public endpoints resolved. The NASA APOD WordPress feed returns 404 for today's date until that day's entry is published. The test suite exercises success, invalid response, timeout/retry, demo and stale-fallback behaviour with deterministic fixtures. Credentialed providers and the live AI route were not tested with keys; their unconfigured responses were tested locally. The Python intelligence service's live flow (fact collection, model request, response validation, HTTP answers and briefings) was tested with injected fake transports only, not against a real model or public host.

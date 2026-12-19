@@ -6,16 +6,19 @@ Updated 2026-12-17. This is a functional frontend prototype with an optional ser
 
 - **Countries:** REST Countries v5 requires a key. In live mode there is no configured server route or key, so country search shows a setup explanation. In Demo Mode the page shows eight labelled sample country profiles. The worker route `/api/countries` is implemented but was not tested with a real key.
 - **Air quality:** OpenAQ v3 requires an `X-API-Key`. In live mode there is no configured server route or key; the page shows a setup explanation. In Demo Mode it shows labelled sample readings. The worker route `/api/air` is implemented but was not tested with a real key.
-- **AtlasPulse Intelligence:** without `VITE_INTELLIGENCE_ENDPOINT` the assistant and Daily Briefing run in Demo Mode from the built-in dataset and call no model. The worker routes `/api/intelligence` and `/api/briefing` are implemented for an OpenAI-compatible model, but no real model was called and the live path was not tested with credentials.
+- **AtlasPulse Intelligence:** without `VITE_INTELLIGENCE_ENDPOINT` the assistant and Daily Briefing run in Demo Mode from the built-in dataset and call no model. The live backend is the Python service in `services/intelligence/`; the Node worker proxies to it when `INTELLIGENCE_SERVICE_URL` is set. Both were tested with injected fake transports, but no real model was called, the live model path was not tested with credentials, and the Python service is not deployed to a public host.
 - **Accounts and sync:** saved places, preferences, recent searches and dashboard layout are local to this browser. There is no sign-in, database or cross-device persistence.
 - **Shared cache and throttling:** provider responses and GDELT spacing are held in tab memory. Multiple tabs or devices are not coordinated.
 
 ## Hosting
 
-- No hosting account is connected and no deployment was made.
-- The intended runtime is the Cloudflare Worker style runtime in `server/worker.mjs`. Its route and fallback logic was checked locally by calling the module with a fake static-assets binding. It was not run on a real host.
+- No deployment was made during the audit and no hosting account is connected in this workspace.
+- **Public Vercel deployment:** `https://atlas-pulse-umber.vercel.app` is the repository homepage URL. On 2026-12-17 it returned `302` to `vercel.com/sso-api` and an unauthenticated browser landed on the Vercel login page. The project's Deployment Protection is set to protect production; it must be changed to **Standard Protection** (or turned off) in the Vercel dashboard to make the portfolio demo public while keeping previews protected. No Vercel credentials exist in this workspace to change it.
+- The earlier audit work (including `vercel.json`) is committed on `origin/main` as `c249592`; this pass's Python service, worker proxy and doc updates are uncommitted. The protected production deployment's content could not be inspected.
+- The intended worker runtime is the Cloudflare Worker style runtime in `server/worker.mjs`. Its route, proxy and fallback logic was checked locally with a fake static-assets binding and `node --test`, and the proxy was checked against a real local Python service. It was not run on a real host.
 - Static fallback files are present: `public/_redirects` (built to `dist/_redirects`), `netlify.toml` and `vercel.json`. None was tested on a real Netlify, Cloudflare Pages or Vercel deployment. A local Vite server proves nothing about hosting fallback behaviour.
-- Unknown API routes return a JSON 404 in the worker and in the fallback files. `/api/health`, `/api/countries`, `/api/air`, `/api/intelligence` and `/api/briefing` exist only in the worker, not in the static-only fallbacks.
+- The Python intelligence service was tested on localhost only; no public Python host is configured.
+- Unknown API routes return a JSON 404 in the worker and in the fallback files. `/api/health`, `/api/countries`, `/api/air`, `/api/intelligence` and `/api/briefing` exist only in the worker (and Python for intelligence), not in the static-only fallbacks.
 
 ## Local environment and provider limits
 
