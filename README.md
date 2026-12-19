@@ -4,6 +4,12 @@ AtlasPulse is a global intelligence and discovery web app. Public sources power 
 
 **Current stage:** functional prototype with live public data, an offline Demo Mode and an AtlasPulse Intelligence assistant. The latest pass is committed on `main`: it fixes the location-input focus bug, adds debounced live place suggestions with timezone/country metadata, restores the Country Intelligence explorer on a public REST Countries dataset snapshot, adds modeled live air quality from Open-Meteo CAMS (clearly separated from optional OpenAQ ground stations), centralises saved-location metadata, adds the SQL migration and setup/test shell scripts, and shows the dashboard clock in IST (`Asia/Kolkata`). The live AI backend is a separate Python service (`services/intelligence/`); its model call needs server-side credentials and was not tested with real credentials. The live AI model, OpenAQ station key and the optional REST Countries v5 server route remain untested with real credentials. The repository is a public portfolio showcase and does not publish access links to the hosted app. The Vercel deployment requires Vercel Authentication for all deployment URLs, including production.
 
+## Project scope and development
+
+The data pipeline validates API responses, caches results and distinguishes missing data from offline examples. Country records come from a pinned REST Countries snapshot (ODbL 1.0). Offline examples in `src/features/demo/demoData.ts` are illustrative. Check the source and timestamp before interpreting a displayed value.
+
+The project uses Python and HTTP for the intelligence service. The React and TypeScript interface, Leaflet maps and provider integrations were developed with AI assistance. Earlier commits also credit Codebuff.
+
 ## What is implemented
 
 - 20 routed destinations: landing page, dashboard, personal dashboard, news, weather, currency, earthquakes, world map, countries, air quality, space, AtlasPulse Intelligence, profile, saved locations, settings, about, privacy, terms, state gallery and not-found page.
