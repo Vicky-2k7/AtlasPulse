@@ -1,6 +1,6 @@
 # Known Limitations
 
-Updated 2026-12-17. This is a functional frontend prototype with an optional server runtime. It is not a production service, and no deployment exists yet.
+Updated 2026-12-17. This is a functional frontend prototype with an optional server runtime. It is not a production service, and the hosted deployment is private.
 
 ## Features that need credentials or server configuration
 
@@ -12,12 +12,11 @@ Updated 2026-12-17. This is a functional frontend prototype with an optional ser
 
 ## Hosting
 
-- No deployment was made during the audit and no hosting account is connected in this workspace.
-- **Public Vercel deployment:** `https://atlas-pulse-umber.vercel.app` is the repository homepage URL. On 2026-12-17 it returned `302` to `vercel.com/sso-api` and an unauthenticated browser landed on the Vercel login page. The project's Deployment Protection is set to protect production; it must be changed to **Standard Protection** (or turned off) in the Vercel dashboard to make the portfolio demo public while keeping previews protected. No Vercel credentials exist in this workspace to change it.
-- The approved location, air, country, migration, script, clock and doc changes are committed on `main` and pushed to GitHub. Check `DEPLOYMENT.md` for the current Vercel rebuild and protection status.
+- The Vercel deployment is private: Vercel Authentication protects all deployment URLs, including production. On 2026-12-17 unauthenticated requests to the production deployment returned `302` to the Vercel sign-in flow. This repository does not publish the deployment URL or any preview links.
+- The approved location, air, country, migration, script, clock, privacy and doc changes are committed on `main` and pushed to GitHub. See `DEPLOYMENT.md` for the access policy.
 - The intended worker runtime is the Cloudflare Worker style runtime in `server/worker.mjs`. Its route, proxy and fallback logic was checked locally with a fake static-assets binding and `node --test`, and the proxy was checked against a real local Python service. It was not run on a real host.
 - Static fallback files are present: `public/_redirects` (built to `dist/_redirects`), `netlify.toml` and `vercel.json`. None was tested on a real Netlify, Cloudflare Pages or Vercel deployment. A local Vite server proves nothing about hosting fallback behaviour.
-- The Python intelligence service was tested on localhost only; no public Python host is configured.
+- The Python intelligence service was tested locally only; no public Python host is configured.
 - Unknown API routes return a JSON 404 in the worker and in the fallback files. `/api/health`, `/api/countries`, `/api/air`, `/api/intelligence` and `/api/briefing` exist only in the worker (and Python for intelligence), not in the static-only fallbacks.
 
 ## Local environment and provider limits

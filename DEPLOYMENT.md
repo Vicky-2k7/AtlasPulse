@@ -4,26 +4,15 @@ Updated 2026-12-17.
 
 ## 1. Current state
 
-No deployment was made during the audit, and no hosting account is connected in this repository. The only host-specific artefact in the workspace is `.freebuff/project-id`, which belongs to the Freebuff Sites workspace and is git-ignored.
+The repository is a public portfolio showcase. It does not publish access links to the hosted application. The only host-specific artefact in the workspace is `.freebuff/project-id`, which belongs to the Freebuff Sites workspace and is git-ignored.
 
-The public portfolio deployment for this repository is:
+The existing Vercel deployment is private. On 2026-12-17 its production URL was checked with `curl` for `/`, `/dashboard` and `/settings`. Every path returned `302` to the Vercel sign-in flow, so an unauthenticated visitor cannot load the app. Vercel Authentication applies to all deployment URLs, including production. This repository intentionally contains no deployment URL or preview link.
 
-**https://atlas-pulse-umber.vercel.app** (listed as the repository homepage on GitHub).
+## 2. Vercel deployment access
 
-On 2026-12-17 that URL was checked with `curl` and with an unauthenticated Chromium browser. Every path returned `302` to `https://vercel.com/sso-api?...` and the browser landed on `https://vercel.com/login` with the title "Login – Vercel". The deployment is protected by Vercel Authentication, so it is **not publicly accessible** right now. No Vercel CLI, token or dashboard access exists in this workspace, so the protection setting could not be changed here.
+The repository `main` branch is connected to the Vercel project. Vercel Authentication must stay enabled for **All Deployments**, so preview and production deployment URLs all require an authorised Vercel sign-in. Do not switch production to public access and do not add deployment links to the README, docs or repository metadata.
 
-## 2. Public Vercel deployment
-
-The repository `main` branch is connected to the Vercel project. The approved functional-improvements pass (including location search, live air quality, live countries, migration, scripts, docs and the IST clock) is committed and pushed to `origin/main`. Earlier work is at `c249592` and `7e1ba72`. Check the production URL after Vercel rebuilds; if Deployment Protection is still on, unauthenticated visitors will be redirected to the Vercel login page.
-
-To make the production site public while keeping preview deployments protected:
-
-1. Open the Vercel dashboard for the AtlasPulse project.
-2. Go to **Settings → Deployment Protection** (or **Security → Deployment Protection** depending on the dashboard layout).
-3. Under **Vercel Authentication**, select the scope **Standard Protection** (protects preview and deployment URLs, leaves the production domain public). If you do not need preview protection, turn Vercel Authentication off.
-4. Save. Then open `https://atlas-pulse-umber.vercel.app` in a private browser window and confirm the AtlasPulse UI loads without a login.
-
-"All Deployments" protects every URL including production, which is the behaviour seen on 2026-12-17. Keep preview protection on if you want private previews; do not extend it to the production URL. Reference: [Vercel Deployment Protection](https://vercel.com/docs/deployment-protection).
+Check access without signing in: a request to the production deployment must return `302` to the Vercel sign-in flow, not AtlasPulse HTML. Test at least `/`, `/dashboard` and `/settings`.
 
 On the next `main` commit/push (or a Vercel redeploy), Vercel rebuilds with `vercel.json` as committed in `c249592`. That config:
 
@@ -41,7 +30,7 @@ Static Vercel hosting has no server routes: `/api/health`, `/api/countries`, `/a
 | `server/worker.mjs` | Freebuff Sites / Cloudflare Worker style runtime (optional) | Serves built assets, SPA fallback, JSON API routes, health, countries/air secrets, proxy to Python intelligence | Checked locally with `node --test server/worker.test.mjs` and a real Python service; not run on a real host |
 | `public/_redirects` (built to `dist/_redirects`) | Static hosting on Netlify or Cloudflare Pages | `/api/*` → `/api-404.json` 404; every other path → `/index.html` 200 | File present in `dist/`; not deployed |
 | `netlify.toml` | Netlify (optional alternative) | Build command, publish directory, the same redirects and security headers | Not deployed |
-| `vercel.json` | Vercel (the existing public deployment target) | Filesystem first, `/api/*` → `/api-404.json` 404, other paths → `/index.html`, security headers | Committed in `c249592` on `main`; deployment content not inspected because production is protected |
+| `vercel.json` | Vercel (the existing private deployment target) | Filesystem first, `/api/*` → `/api-404.json` 404, other paths → `/index.html`, security headers | Committed in `c249592` on `main`; deployment content not inspected because production is protected |
 | `public/api-404.json` | Static hosts | JSON body for unknown API paths | Served from `dist/`; not deployed |
 | `services/intelligence/` | Python host (optional backend for live AI) | Grounded answers, Daily Briefing, `/health`, `/api/intelligence`, `/api/briefing` | Runs and is tested locally; not deployed |
 
@@ -95,7 +84,7 @@ No Python host is configured in this repository, and the live model path was not
 - `POST /api/intelligence` without model secrets returns 503 `NOT_CONFIGURED` (Python/worker) or JSON 404 (static-only host); the browser shows Demo Mode or a clear error.
 - Security headers from the platform config are present on document, asset and API responses.
 - No secret string appears in `dist/` or a response body.
-- The public URL loads in an unauthenticated private browser window.
+- In an unauthenticated private browser window, the production URL redirects to the Vercel sign-in flow.
 - Console is clean on every route.
 
 ## 8. Rollback
@@ -105,4 +94,4 @@ No Python host is configured in this repository, and the live model path was not
 
 ## 9. Domain and name
 
-Earlier checks on 2026-12-13 found `atlaspulse.app` registered by a third party and `atlaspulse.com` registered and used by an investment research business. The existing Vercel URL uses the `vercel.app` domain. No custom domain is included in this repository and no DNS is configured. Treat the name as uncleared for trademark use; get legal advice before branding or buying a domain.
+Earlier checks on 2026-12-13 found `atlaspulse.app` registered by a third party and `atlaspulse.com` registered and used by an investment research business. The existing Vercel deployment uses a Vercel-provided hostname. No custom domain is included in this repository and no DNS is configured. Treat the name as uncleared for trademark use; get legal advice before branding or buying a domain.

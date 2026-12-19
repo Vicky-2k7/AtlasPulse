@@ -186,10 +186,10 @@ Tests and results:
 - `python -m unittest discover -s services/intelligence/tests -t .`: 24 tests pass (facts, grounding,
   service flow, HTTP/CORS/errors), using fake transports only.
 - `node --test server/worker.test.mjs`: 11 tests pass (health, 404/405, proxy, 502, body limits, SPA fallback).
-- Local integration run: Python `/health` 200; CORS preflight 204 for `http://127.0.0.1:5173`; unconfigured
+- Local integration run: Python `/health` 200; CORS preflight 204 for the local Vite dev origin; unconfigured
   `/api/intelligence` and `/api/briefing` return 503 through the worker proxy; invalid body returns 400.
-- Browser → Python check: Vite on `:5174` with `VITE_INTELLIGENCE_ENDPOINT=http://127.0.0.1:8788/api/intelligence`
-  and `ALLOWED_ORIGINS=http://127.0.0.1:5174`; asking a question in `/assistant` sent an OPTIONS preflight
+- Browser → Python check: local Vite server on port `5174` with `VITE_INTELLIGENCE_ENDPOINT` set to the
+  Python endpoint and `ALLOWED_ORIGINS` set to the same local origin; asking a question in `/assistant` sent an OPTIONS preflight
   (204) and POST (503); the UI showed "The AtlasPulse Intelligence service is not configured on the
   server yet" and no Demo Mode banner appeared. The 503 network warnings were expected because no model
   is configured.
@@ -201,26 +201,21 @@ Tests and results:
 reference and feature claim was checked. There were no badges in the README before or after this
 audit.
 
-- **Live deployment link:** GitHub repository metadata lists the homepage as
-  `https://atlas-pulse-umber.vercel.app`. The README now preserves this URL in the header.
-- **Unauthenticated verification:** `curl` on `/` and other paths returned `302` with
-  `Location: https://vercel.com/sso-api?url=...`; an unauthenticated Chromium browser landed on
-  `https://vercel.com/login` (title "Login – Vercel"). The deployment is protected by Vercel
-  Authentication and is not publicly accessible. No Vercel credentials exist in the workspace, so the
-  protection setting could not be changed here. The README and [DEPLOYMENT.md](../DEPLOYMENT.md) state
-  this clearly and give the exact dashboard change: Vercel project → Settings → Deployment Protection →
-  Vercel Authentication → **Standard Protection** (or off). This keeps previews protected while making
-  production public.
-- **README links:** 12 external links (Vercel docs, Open-Meteo pricing, Frankfurter docs/methodology/license,
-  GDELT, USGS, NASA media guidelines, OSM tile policy, REST Countries, OpenAQ) returned HTTP 200/202;
-  the Vercel deployment URL returned 302 to the SSO login (documented above). All internal file/folder
+- **Deployment access:** the Vercel deployment is private and requires Vercel Authentication for all
+  deployment URLs, including production. The repository does not publish the deployment URL, preview
+  links or local access links. GitHub repository metadata no longer lists a website homepage.
+- **Unauthenticated verification:** `curl` on `/`, `/dashboard` and `/settings` returned `302` to the
+  Vercel sign-in flow; an unauthenticated browser cannot load AtlasPulse. No Vercel credentials exist
+  in the workspace. The README and [DEPLOYMENT.md](../DEPLOYMENT.md) state the private access policy
+  and require Vercel Authentication to stay enabled for all deployments.
+- **README links:** external documentation links returned HTTP 200/202; all internal file/folder
   links and anchors exist. The screenshot folder link `docs/screenshots/audit/` exists with 14 images.
 - **Installation/run instructions:** Node/npm commands match `package.json`; new `npm run test:server`,
   `npm run test:python` and `python -m services.intelligence` match the added code. Python 3.10+ and
   standard library are stated.
 - **Feature claims:** 20 routes, providers, Demo Mode, Python backend, worker proxy and hosting limits
-  match the inspected code and tests. Live model, credentialed providers and public Vercel access are
-  marked as untested or blocked.
+  match the inspected code and tests. Live model and credentialed providers are marked as untested,
+  and deployment access is documented as private.
 - **Deployment state:** the earlier audit files (including `vercel.json`) are committed and pushed to
   `origin/main` as `c249592`; this pass's Python service, worker proxy and updated docs are uncommitted.
   The production URL was still protected (`302` to Vercel Authentication) after `c249592` reached

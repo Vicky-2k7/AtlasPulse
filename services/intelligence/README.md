@@ -18,7 +18,7 @@ existing React/TypeScript UI, Leaflet map and Vite build stay unchanged.
 ```
 Browser (React/TypeScript)
    |  POST JSON {question} or {type:"briefing"}
-   |  to VITE_INTELLIGENCE_ENDPOINT (for example http://127.0.0.1:8788/api/intelligence)
+   |  to VITE_INTELLIGENCE_ENDPOINT (the Python service endpoint)
    v
 Python service (services/intelligence, standard library only)
    |-- GET  /health, /api/health     -> {status, service, model:{configured, mode}}
@@ -47,9 +47,9 @@ Server-only environment variables (never prefix with `VITE_`):
 | `INTELLIGENCE_API_URL` | For live answers | empty | OpenAI-compatible chat completions URL |
 | `INTELLIGENCE_API_KEY` | For live answers | empty | Bearer key for that model |
 | `INTELLIGENCE_MODEL` | For live answers | empty | Model name |
-| `INTELLIGENCE_HOST` | No | `127.0.0.1` | Bind address |
+| `INTELLIGENCE_HOST` | No | loopback address | Bind address |
 | `INTELLIGENCE_PORT` | No | `8788` | Bind port |
-| `ALLOWED_ORIGINS` | No | `http://127.0.0.1:5173,http://localhost:5173` | Comma-separated browser origins allowed by CORS |
+| `ALLOWED_ORIGINS` | No | local Vite dev origins | Comma-separated browser origins allowed by CORS |
 | `INTELLIGENCE_PROVIDER_TIMEOUT` | No | `8` | Seconds per public fact request |
 | `INTELLIGENCE_MODEL_TIMEOUT` | No | `30` | Seconds per model request |
 
@@ -74,7 +74,8 @@ loaded by your process manager. Then point the frontend at the service at
 build/dev time:
 
 ```bash
-VITE_INTELLIGENCE_ENDPOINT=http://127.0.0.1:8788/api/intelligence npm run dev
+# Set VITE_INTELLIGENCE_ENDPOINT to the Python service endpoint, then:
+npm run dev
 ```
 
 On Windows the launcher may be `py -m services.intelligence` or `python`.

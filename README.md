@@ -2,9 +2,7 @@
 
 AtlasPulse is a global intelligence and discovery web app. Public sources power the weather, place lookup, exchange-rate, news, earthquake and astronomy views. Each provider result is validated, cached in memory for a bounded time, attributed, and marked stale if an expired response is shown after a source failure.
 
-**Live deployment:** [atlas-pulse-umber.vercel.app](https://atlas-pulse-umber.vercel.app) is the Vercel production URL for this repository. On 2026-12-17 an unauthenticated browser was redirected to the Vercel login, so the deployment currently requires Vercel Authentication. See [Public Vercel deployment](DEPLOYMENT.md#2-public-vercel-deployment) for the one project-setting change that makes it public while keeping previews protected.
-
-**Current stage:** functional prototype with live public data, an offline Demo Mode and an AtlasPulse Intelligence assistant. The latest pass is committed on `main`: it fixes the location-input focus bug, adds debounced live place suggestions with timezone/country metadata, restores the Country Intelligence explorer on a public REST Countries dataset snapshot, adds modeled live air quality from Open-Meteo CAMS (clearly separated from optional OpenAQ ground stations), centralises saved-location metadata, adds the SQL migration and setup/test shell scripts, and shows the dashboard clock in IST (`Asia/Kolkata`). The live AI backend is a separate Python service (`services/intelligence/`); its model call needs server-side credentials and was not tested with real credentials. The live AI model, OpenAQ station key and the optional REST Countries v5 server route remain untested with real credentials. The public Vercel deployment still runs the previous commit and currently requires Vercel sign-in.
+**Current stage:** functional prototype with live public data, an offline Demo Mode and an AtlasPulse Intelligence assistant. The latest pass is committed on `main`: it fixes the location-input focus bug, adds debounced live place suggestions with timezone/country metadata, restores the Country Intelligence explorer on a public REST Countries dataset snapshot, adds modeled live air quality from Open-Meteo CAMS (clearly separated from optional OpenAQ ground stations), centralises saved-location metadata, adds the SQL migration and setup/test shell scripts, and shows the dashboard clock in IST (`Asia/Kolkata`). The live AI backend is a separate Python service (`services/intelligence/`); its model call needs server-side credentials and was not tested with real credentials. The live AI model, OpenAQ station key and the optional REST Countries v5 server route remain untested with real credentials. The repository is a public portfolio showcase and does not publish access links to the hosted app. The Vercel deployment requires Vercel Authentication for all deployment URLs, including production.
 
 ## What is implemented
 
@@ -42,7 +40,7 @@ Communication paths:
 
 1. **Browser → public providers (live mode):** direct HTTPS JSON calls for weather, geocoding, modeled air quality (Open-Meteo), currency, news, earthquakes, APOD, the country dataset (jsDelivr with raw GitHub fallback) and map tiles. Demo Mode replaces these adapters with local data and makes no requests. Optional OpenAQ stations go through the Node worker (`/api/air`) so the key stays server-side.
 2. **Browser → AtlasPulse Intelligence:** the browser POSTs JSON `{question}` or `{type:"briefing"}` to `VITE_INTELLIGENCE_ENDPOINT`. The response shape is defined in `src/features/intelligence/types.ts` and validated by `src/features/intelligence/engine.ts`.
-   - Point `VITE_INTELLIGENCE_ENDPOINT` at the Python service (`http://127.0.0.1:8788/api/intelligence` locally) for a direct cross-origin call. The Python service sets CORS for `ALLOWED_ORIGINS`.
+   - Point `VITE_INTELLIGENCE_ENDPOINT` at the Python service `/api/intelligence` endpoint for a direct cross-origin call. The Python service sets CORS for `ALLOWED_ORIGINS`.
    - Or point it at the Node worker (`/api/intelligence` in production) and set the worker's `INTELLIGENCE_SERVICE_URL` to the Python service origin. The worker forwards the JSON body and status; no CORS is needed.
 3. **Worker → Python:** `server/worker.mjs` proxies `/api/intelligence` and `/api/briefing` to the Python service over HTTP JSON and returns `503 NOT_CONFIGURED` when `INTELLIGENCE_SERVICE_URL` is not set.
 4. **Python → providers/model:** the Python service fetches GDELT, USGS, Frankfurter and NASA APOD facts, then calls an OpenAI-compatible chat completions endpoint with server-only credentials. Facts with unknown source ids are dropped before the response returns.
@@ -54,17 +52,17 @@ If `VITE_INTELLIGENCE_ENDPOINT` is empty, the browser uses the built-in determin
 ```bash
 bash scripts/setup.sh                 # install dependencies, report local runtimes
 bash scripts/test-all.sh              # typecheck, lint, unit, worker, Python, build
-BASE_URL=http://127.0.0.1:5173 node scripts/verify-ui.mjs   # 164 browser checks
+node scripts/verify-ui.mjs            # 164 browser checks against the local dev server
 node scripts/capture-qa.mjs           # live-mode screenshots into docs/screenshots/qa/
 ```
 
-## Run it
+## Local development
 
 Requirements: Node 20+ (built with Node 25) and npm; Python 3.10+ for the optional intelligence backend.
 
 ```bash
 npm install
-npm run dev        # http://127.0.0.1:5173
+npm run dev        # start the local dev server
 npm run typecheck  # tsc -b
 npm run lint       # eslint .
 npm test           # vitest run
@@ -78,18 +76,19 @@ npm run test:python  # python -m unittest discover -s services/intelligence/test
 ```bash
 # from the repository root; no pip install is needed (standard library only)
 python -m services.intelligence
-# default: http://127.0.0.1:8788
+# default: loopback port 8788
 ```
 
 To enable live answers instead of Demo Mode, set server-only variables on the Python service (`INTELLIGENCE_API_URL`, `INTELLIGENCE_API_KEY`, `INTELLIGENCE_MODEL`) and start Vite with the endpoint:
 
 ```bash
-VITE_INTELLIGENCE_ENDPOINT=http://127.0.0.1:8788/api/intelligence npm run dev
+# Set VITE_INTELLIGENCE_ENDPOINT to the Python service endpoint, then:
+npm run dev
 ```
 
 Without those model variables, the service starts and `/health` reports `model.configured: false`; answer and briefing requests return `503 NOT_CONFIGURED`. See [services/intelligence/README.md](services/intelligence/README.md) for API details, CORS and the worker-proxy option.
 
-With the Vite server running at `127.0.0.1:5173`, run the browser interaction suite:
+With the Vite dev server running, run the browser interaction suite:
 
 ```bash
 node scripts/verify-ui.mjs
@@ -112,7 +111,7 @@ Public browser settings are limited to `VITE_TILE_URL`, `VITE_TILE_ATTRIBUTION`,
 
 ## Hosting
 
-The Vercel production URL above is the existing portfolio deployment connected to `main`. The latest changes are committed and pushed to `main`; check [DEPLOYMENT.md](DEPLOYMENT.md#2-public-vercel-deployment) for the current deployment and Vercel Authentication status.
+The existing Vercel deployment is connected to `main` and requires Vercel Authentication for all deployment URLs, including production. This repository does not publish the deployment URL; see [DEPLOYMENT.md](DEPLOYMENT.md#2-vercel-deployment-access) for the access policy.
 
 The intended worker runtime is a Cloudflare Worker style environment (Freebuff Sites, see [ARCHITECTURE.md](ARCHITECTURE.md)); `server/worker.mjs` serves the built SPA, optional `/api/*` routes and the proxy to the Python service. `public/_redirects` (copied to `dist/_redirects`) works for Netlify or Cloudflare Pages static hosting, and `netlify.toml` adds Netlify headers. The Python service needs a Python host (or worker proxy) for live AI; it is not part of the static bundle. All fallbacks serve `index.html` for app routes, keep `/api/*` out of the SPA and return a JSON 404 for unknown API routes. Worker and Python logic were tested locally; none of the configurations was verified on a real host. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
@@ -139,7 +138,7 @@ The intended worker runtime is a Cloudflare Worker style environment (Freebuff S
 
 - OpenAQ ground-station measurements need a server-side key and are not connected in live mode; modeled Open-Meteo CAMS estimates are live and labelled as estimates. The optional REST Countries v5 server route needs a key and is untested. Demo Mode shows labelled sample content for country and air views.
 - Live AI answers need model credentials on the Python service; the live model path is untested with real credentials. Demo Mode works without any key.
-- The public Vercel deployment currently requires Vercel sign-in until Deployment Protection is changed for production.
+- The Vercel deployment requires Vercel Authentication for all deployment URLs, including production. It is private and is not linked from this repository.
 - Public provider calls run in the browser in live mode. There is no account service, database, durable cache or cross-device sync.
 - Open-Meteo's free tier is non-commercial. Commercial usage, attribution and every provider's current terms need review before release.
 - Saved places are geocoded only when the user explicitly searches; no automatic or background location tracking occurs.
