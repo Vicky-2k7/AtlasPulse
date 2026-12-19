@@ -2,7 +2,7 @@
 
 ## 1. Assets to protect
 
-1. Provider API keys (OpenAQ, REST Countries, NASA, AI providers).
+1. Provider API keys (OpenAQ station measurements, optional REST Countries v5 server route, AI providers). Public weather, modeled air quality, country dataset, currency, news, earthquakes, APOD and tiles need no key.
 2. User identity and private data (saved locations, articles, history, AI conversations).
 3. Provider quotas and the platform's reputation with those providers.
 4. The integrity of displayed data (no fabricated or tampered content).

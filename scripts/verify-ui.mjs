@@ -60,6 +60,37 @@ await context.route(apodDefaultMatcher, apodDefaultHandler);
 // Video fixtures point here; answer them so the media element does not log a DNS error.
 await context.route('https://images.example/apod.mp4', (route) => route.fulfill({ status: 200, contentType: 'video/mp4', body: Buffer.from('') }));
 
+// Modeled air quality fixture for the whole run (used by dashboard, air page and widget checks).
+const airMatcher = /air-quality-api\.open-meteo\.com\/v1\/air-quality/;
+const airTimes = Array.from({ length: 24 }, (_, index) => {
+  const hour = (14 + index) % 24;
+  const day = index < 10 ? '16' : '17';
+  return `2026-12-${day}T${String(hour).padStart(2, '0')}:00`;
+});
+const airHandler = (route) => route.fulfill({
+  status: 200,
+  contentType: 'application/json',
+  body: JSON.stringify({
+    timezone: 'Asia/Kolkata',
+    current_units: { pm10: 'μg/m³', pm2_5: 'μg/m³', us_aqi: 'USAQI', ozone: 'μg/m³', nitrogen_dioxide: 'μg/m³' },
+    current: { time: '2026-12-17T13:30', pm10: 37.4, pm2_5: 33.9, us_aqi: 121, ozone: 148, nitrogen_dioxide: 1.3 },
+    hourly: { time: airTimes, pm2_5: airTimes.map((_, index) => 20 + index * 0.5), pm10: airTimes.map((_, index) => 28 + index * 0.4) },
+  }),
+});
+await context.route(airMatcher, airHandler);
+
+// Public country dataset fixture for the whole run.
+const countriesMatcher = /(cdn\.jsdelivr\.net\/gh|raw\.githubusercontent\.com)\/restcountries\/restcountries@?.*countriesV3\.1\.json/;
+const countryFixture = [
+  { name: { common: 'India', official: 'Republic of India' }, cca2: 'IN', cca3: 'IND', capital: ['New Delhi'], region: 'Asia', subregion: 'Southern Asia', population: 1428627663, area: 3287263, languages: { hin: 'Hindi', eng: 'English' }, currencies: { INR: { name: 'Indian rupee', symbol: '₹' } }, timezones: ['UTC+05:30'], idd: { root: '+9', suffixes: ['1'] }, borders: ['BGD', 'CHN', 'PAK'], latlng: [20, 77], flags: { png: 'https://flagcdn.com/w320/in.png' } },
+  { name: { common: 'United Kingdom', official: 'United Kingdom of Great Britain and Northern Ireland' }, cca2: 'GB', cca3: 'GBR', capital: ['London'], region: 'Europe', subregion: 'Northern Europe', population: 67736802, area: 242900, languages: { eng: 'English' }, currencies: { GBP: { name: 'Pound sterling', symbol: '£' } }, timezones: ['UTC±00:00', 'UTC+01:00'], idd: { root: '+4', suffixes: ['4'] }, borders: ['IRL'], latlng: [54, -2], flags: { png: 'https://flagcdn.com/w320/gb.png' } },
+  { name: { common: 'Japan', official: 'Japan' }, cca2: 'JP', cca3: 'JPN', capital: ['Tokyo'], region: 'Asia', subregion: 'Eastern Asia', population: 123294513, area: 377930, languages: { jpn: 'Japanese' }, currencies: { JPY: { name: 'Japanese yen', symbol: '¥' } }, timezones: ['UTC+09:00'], idd: { root: '+8', suffixes: ['1'] }, borders: [], latlng: [36, 138], flags: { png: 'https://flagcdn.com/w320/jp.png' } },
+  { name: { common: 'United States', official: 'United States of America' }, cca2: 'US', cca3: 'USA', capital: ['Washington, D.C.'], region: 'Americas', subregion: 'North America', population: 334914895, area: 9372610, languages: { eng: 'English' }, currencies: { USD: { name: 'United States dollar', symbol: '$' } }, timezones: ['UTC−05:00'], idd: { root: '+1', suffixes: ['201', '202', '203'] }, borders: ['CAN', 'MEX'], latlng: [38, -97], flags: { png: 'https://flagcdn.com/w320/us.png' } },
+];
+await context.route(countriesMatcher, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(countryFixture) }));
+// Flag images are not part of the assertions; answer them with a small valid PNG.
+await context.route(/flagcdn\.com\//, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z1ZkAAAAASUVORK5CYII=', 'base64') }));
+
 // Start from clean local data now that provider fixtures are active.
 await page.goto(`${BASE}/dashboard`, { waitUntil: 'domcontentloaded' });
 await page.evaluate(() => window.localStorage.clear());
@@ -349,7 +380,7 @@ await check('place search fills validated coordinates', async () => {
   await page.getByLabel('Display name').fill('Oslo probe');
   await page.getByLabel('City or place').fill('Oslo');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await page.getByRole('button', { name: /Oslo, Oslo, Norway/ }).click();
+  await page.getByRole('option', { name: /Oslo, Oslo, Norway/ }).click();
   if (await page.getByLabel('Latitude').inputValue() !== '59.9139') throw new Error('latitude was not filled from the selected result');
   if (await page.getByLabel('Longitude').inputValue() !== '10.7522') throw new Error('longitude was not filled from the selected result');
   await page.getByRole('button', { name: 'Save location' }).click();
@@ -358,12 +389,156 @@ await check('place search fills validated coordinates', async () => {
 });
 await page.unroute(geocodingMatcher, geocodingHandler);
 
-await check('air quality keeps location management independent of the API key', async () => {
+// Continuous typing, live suggestions, keyboard selection and cross-page sync for seven cities.
+const cityFixtures = [
+  { query: 'hyderabad', label: 'Hyderabad', name: 'Hyderabad', admin1: 'Telangana', country: 'India', country_code: 'IN', latitude: 17.38405, longitude: 78.45636, timezone: 'Asia/Kolkata', id: 1269843, population: 6993262 },
+  { query: 'bangalore', label: 'Bengaluru', name: 'Bengaluru', admin1: 'Karnataka', country: 'India', country_code: 'IN', latitude: 12.97194, longitude: 77.59369, timezone: 'Asia/Kolkata', id: 1277333, population: 8443675 },
+  { query: 'new delhi', label: 'New Delhi', name: 'New Delhi', admin1: 'Delhi', country: 'India', country_code: 'IN', latitude: 28.61389, longitude: 77.20877, timezone: 'Asia/Kolkata', id: 1261481, population: 317797 },
+  { query: 'new york', label: 'New York', name: 'New York', admin1: 'New York', country: 'United States', country_code: 'US', latitude: 40.7128, longitude: -74.006, timezone: 'America/New_York', id: 5128581, population: 8804190 },
+  { query: 'london', label: 'London', name: 'London', admin1: 'England', country: 'United Kingdom', country_code: 'GB', latitude: 51.5074, longitude: -0.1278, timezone: 'Europe/London', id: 2643743, population: 8961989 },
+  { query: 'tokyo', label: 'Tokyo', name: 'Tokyo', admin1: 'Tokyo', country: 'Japan', country_code: 'JP', latitude: 35.6895, longitude: 139.6917, timezone: 'Asia/Tokyo', id: 1850147, population: 8336599 },
+  { query: 'sydney', label: 'Sydney', name: 'Sydney', admin1: 'New South Wales', country: 'Australia', country_code: 'AU', latitude: -33.8688, longitude: 151.2093, timezone: 'Australia/Sydney', id: 2147714, population: 5312163 },
+];
+let geocodingRequests = 0;
+const liveGeocodingHandler = async (route) => {
+  geocodingRequests += 1;
+  const url = new URL(route.request().url());
+  const query = (url.searchParams.get('name') ?? '').toLowerCase();
+  // Slow response so suggestions are still loading while the next keys are typed.
+  await new Promise((resolve) => setTimeout(resolve, 220));
+  const match = cityFixtures.find((city) => query.includes(city.query) || city.query.includes(query));
+  const results = match
+    ? [{ id: match.id, name: match.name, latitude: match.latitude, longitude: match.longitude, country: match.country, country_code: match.country_code, admin1: match.admin1, timezone: match.timezone, population: match.population }]
+    : [];
+  return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results }) });
+};
+await page.route(geocodingMatcher, liveGeocodingHandler);
+
+await check('continuous typing for seven cities keeps focus and loads suggestions', async () => {
+  await page.goto(`${BASE}/saved`, { waitUntil: 'networkidle' });
+  for (const city of cityFixtures) {
+    await page.getByRole('button', { name: 'Add location' }).first().click();
+    const input = page.getByLabel('City or place');
+    await input.click();
+    const half = Math.ceil(city.query.length / 2);
+    for (const character of city.query.slice(0, half)) {
+      await input.press(character);
+      await page.waitForTimeout(60);
+      const active = await page.evaluate(() => document.activeElement?.id ?? '');
+      if (active !== 'location-place') throw new Error(`focus left city input after '${character}' in ${city.query} (active: ${active})`);
+    }
+    // Let the debounce fire and the suggestions request finish while the cursor stays in the field.
+    await page.waitForTimeout(700);
+    let active = await page.evaluate(() => document.activeElement?.id ?? '');
+    if (active !== 'location-place') throw new Error(`focus left city input while suggestions loaded for ${city.query}`);
+    for (const character of city.query.slice(half)) {
+      await input.press(character);
+      await page.waitForTimeout(60);
+      active = await page.evaluate(() => document.activeElement?.id ?? '');
+      if (active !== 'location-place') throw new Error(`focus left city input after '${character}' in ${city.query} (active: ${active})`);
+    }
+    const option = page.getByRole('option', { name: new RegExp(city.name) }).first();
+    await option.waitFor({ timeout: 6000 });
+    active = await page.evaluate(() => document.activeElement?.id ?? '');
+    if (active !== 'location-place') throw new Error(`focus left city input after suggestions appeared for ${city.query}`);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    const latitude = await page.getByLabel('Latitude').inputValue();
+    const longitude = await page.getByLabel('Longitude').inputValue();
+    if (Number(latitude) !== city.latitude || Number(longitude) !== city.longitude) {
+      throw new Error(`${city.query} resolved to ${latitude},${longitude} instead of ${city.latitude},${city.longitude}`);
+    }
+    await page.getByText(`Timezone: ${city.timezone}`).waitFor();
+    await page.getByRole('button', { name: 'Save location' }).click();
+    await page.getByRole('button', { name: `Remove ${city.label}` }).waitFor();
+  }
+  if (geocodingRequests < 7) throw new Error(`expected debounced geocoding requests for seven cities, saw ${geocodingRequests}`);
+  const stored = await page.evaluate(() => JSON.parse(window.localStorage.getItem('atlaspulse.saved-locations') ?? '{}'));
+  for (const city of cityFixtures) {
+    const saved = stored.items?.find((item) => item.label === city.label);
+    if (!saved) throw new Error(`${city.label} was not saved`);
+    if (saved.latitude !== city.latitude || saved.longitude !== city.longitude) throw new Error(`${city.label} saved wrong coordinates`);
+    if (saved.timezone !== city.timezone) throw new Error(`${city.label} did not save its timezone`);
+  }
+});
+
+await check('dashboard location dialog keeps focus while the page clock updates', async () => {
+  await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  const input = page.getByLabel('City or place');
+  await input.click();
+  await input.pressSequentially('London', { delay: 110 });
+  await page.waitForTimeout(1300);
+  const active = await page.evaluate(() => document.activeElement?.id ?? '');
+  if (active !== 'location-place') throw new Error(`focus moved to ${active} while the dashboard clock ticked`);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+});
+
+await check('saved cities persist after refresh and stay in sync across modules', async () => {
+  await page.goto(`${BASE}/saved`, { waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'networkidle' });
+  for (const city of cityFixtures) {
+    await page.getByText(city.label, { exact: true }).first().waitFor();
+  }
+  // Edit a saved place and confirm it after reload.
+  await page.getByRole('button', { name: 'Edit London' }).click();
+  await page.getByLabel('Display name').fill('London UK');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.getByRole('button', { name: 'Remove London UK' }).waitFor();
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByText('London UK', { exact: true }).first().waitFor();
+  // Select Hyderabad and verify it is used by weather, air quality, map and both dashboards.
+  await page.getByRole('button', { name: 'Use Hyderabad' }).click();
+  let weatherLat = '';
+  const tempWeatherHandler = (route) => {
+    const url = new URL(route.request().url());
+    weatherLat = url.searchParams.get('latitude') ?? '';
+    const fixture = {
+      timezone: 'Asia/Kolkata',
+      current: { time: '2026-12-17T13:30', temperature_2m: 27, apparent_temperature: 26, relative_humidity_2m: 60, wind_speed_10m: 11, precipitation: 0, weather_code: 2 },
+      current_units: { temperature_2m: '°C', wind_speed_10m: 'km/h', precipitation: 'mm' },
+      hourly: { time: ['2026-12-17T13:00'], temperature_2m: [27], precipitation_probability: [10], weather_code: [2] },
+      daily: { time: ['2026-12-17'], weather_code: [2], temperature_2m_max: [29], temperature_2m_min: [21], precipitation_sum: [0], sunrise: ['2026-12-17T06:30'], sunset: ['2026-12-17T17:50'] },
+    };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixture) });
+  };
+  await page.route(weatherMatcher, tempWeatherHandler);
+  await page.goto(`${BASE}/weather`, { waitUntil: 'networkidle' });
+  await page.getByText('Hyderabad').first().waitFor();
+  await page.getByText('Asia/Kolkata').first().waitFor();
+  if (weatherLat !== '17.38405') throw new Error(`weather requested latitude ${weatherLat}, expected Hyderabad's 17.38405`);
+  await page.goto(`${BASE}/air`, { waitUntil: 'networkidle' });
+  await page.getByText('Hyderabad').first().waitFor();
+  await page.getByText('33.9').first().waitFor();
+  await page.goto(`${BASE}/map`, { waitUntil: 'networkidle' });
+  await page.getByText('Places: 8').first().waitFor();
+  await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
+  await page.getByText('Active station').waitFor();
+  await page.getByText('Hyderabad').first().waitFor();
+  await page.goto(`${BASE}/my-dashboard`, { waitUntil: 'networkidle' });
+  await page.getByText('Hyderabad').first().waitFor();
+  await page.unroute(weatherMatcher, tempWeatherHandler);
+  // Delete Tokyo and confirm after reload.
+  await page.goto(`${BASE}/saved`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Remove Tokyo' }).click();
+  await page.getByRole('button', { name: 'Remove Tokyo' }).waitFor({ state: 'detached' });
+  await page.reload({ waitUntil: 'networkidle' });
+  if (await page.getByText('Tokyo', { exact: true }).count()) throw new Error('deleted Tokyo is still present after reload');
+});
+await page.unroute(geocodingMatcher, liveGeocodingHandler);
+
+await check('air quality shows live modeled estimates and separates unconfigured station data', async () => {
   await page.goto(`${BASE}/air`, { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Add location' }).first().waitFor();
-  if (await page.getByText(/search stations/i).count()) throw new Error('a dead station-search control is still shown');
-  if (await page.getByRole('button', { name: 'Search stations' }).count()) throw new Error('station search button still exists');
-  await page.getByText(/provider key not configured/i).first().waitFor();
+  await page.getByText('Modeled estimate, not a station measurement.').waitFor();
+  await page.getByText('Modeled estimates live').first().waitFor();
+  await page.getByText('33.9').first().waitFor();
+  await page.getByText('Unhealthy for sensitive groups').first().waitFor();
+  await page.getByRole('heading', { name: 'Ground-station measurements' }).waitFor();
+  await page.getByText('Not configured', { exact: true }).first().waitFor();
+  await page.getByText('OPENAQ_API_KEY').first().waitFor();
+  if (await page.getByRole('button', { name: 'Search stations' }).count()) throw new Error('a dead station-search control is shown');
 });
 
 // 7. Currency form validates a bad amount, and a good one reaches a labelled state.
@@ -510,11 +685,20 @@ await check('news search submits query and provider filters', async () => {
   if (!/climate/i.test(gdeltQuery)) throw new Error(`topic tab did not update the GDELT query: ${gdeltQuery}`);
 });
 
-await check('country explorer explains its secure key requirement without a dead search', async () => {
+await check('country explorer loads live records, searches and shows profile fields', async () => {
   await page.goto(`${BASE}/countries`, { waitUntil: 'networkidle' });
-  await page.getByText('Server key required').first().waitFor();
-  if (await page.getByLabel('Search countries').count()) throw new Error('country search is shown without a connected dataset');
-  await page.getByText(/country search can run/i).waitFor();
+  await page.getByText('Live dataset').first().waitFor();
+  await page.getByLabel('Search countries').fill('India');
+  await page.getByRole('button', { name: /India.*New Delhi/ }).waitFor();
+  const text = await page.locator('main').innerText();
+  for (const expected of ['Republic of India', 'New Delhi', '1,428,627,663', 'Hindi, English', 'INR — Indian rupee', 'UTC+05:30', '+91', 'BGD, CHN, PAK', '20.00°N 77.00°E']) {
+    if (!text.includes(expected)) throw new Error(`country profile is missing ${expected}`);
+  }
+  await page.getByLabel('Search countries').fill('zzzz-no-country');
+  await page.getByText('No country matches these filters').waitFor();
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await page.getByLabel('Region').selectOption('Europe');
+  await page.getByRole('button', { name: /United Kingdom.*London/ }).waitFor();
 });
 
 const apodMatcher = /science\.nasa\.gov\/wp-json\/wp\/v2\/apod-basic\//;
@@ -561,6 +745,10 @@ await check('space renders the resolved hdurl image, not the article page url', 
   await page.getByRole('button', { name: 'Load date' }).click();
   const image = page.locator('img[src="https://images.example/hd-sky.jpg"]');
   await image.waitFor();
+  await page.waitForFunction(() => {
+    const imageElement = document.querySelector('img[src="https://images.example/hd-sky.jpg"]');
+    return imageElement instanceof HTMLImageElement && imageElement.complete && imageElement.naturalWidth > 0;
+  });
   if (await page.locator('img[src*="image-article"]').count()) throw new Error('space used the article page as an image');
 });
 await page.unroute('https://images.example/hd-sky.jpg');

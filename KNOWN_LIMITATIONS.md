@@ -4,8 +4,8 @@ Updated 2026-12-17. This is a functional frontend prototype with an optional ser
 
 ## Features that need credentials or server configuration
 
-- **Countries:** REST Countries v5 requires a key. In live mode there is no configured server route or key, so country search shows a setup explanation. In Demo Mode the page shows eight labelled sample country profiles. The worker route `/api/countries` is implemented but was not tested with a real key.
-- **Air quality:** OpenAQ v3 requires an `X-API-Key`. In live mode there is no configured server route or key; the page shows a setup explanation. In Demo Mode it shows labelled sample readings. The worker route `/api/air` is implemented but was not tested with a real key.
+- **Countries:** the live explorer uses a pinned public REST Countries dataset snapshot (`countriesV3.1.json`, 250 profiles, ODbL 1.0) loaded via jsDelivr with a raw GitHub fallback, so no key is needed. Population and other figures are a snapshot and can lag current estimates; the UI labels them as a snapshot. The optional REST Countries v5 server route (`VITE_COUNTRIES_ENDPOINT` + `RESTCOUNTRIES_API_KEY`) is implemented but was not tested with a real key. Demo Mode shows labelled sample profiles.
+- **Air quality:** the live view uses Open-Meteo Air Quality (CAMS global model), which is a **modeled estimate, not a ground-station measurement**, and says so on every reading. OpenAQ v3 ground-station measurements are optional and require a server-side `X-API-Key` (`OPENAQ_API_KEY`) plus `VITE_AIR_STATIONS_ENDPOINT=/api/air`; without them the station panel shows setup instructions. The worker `/api/air` route is implemented and unit-tested with a fake upstream, but was not tested with a real key. In Demo Mode the page shows labelled sample readings.
 - **AtlasPulse Intelligence:** without `VITE_INTELLIGENCE_ENDPOINT` the assistant and Daily Briefing run in Demo Mode from the built-in dataset and call no model. The live backend is the Python service in `services/intelligence/`; the Node worker proxies to it when `INTELLIGENCE_SERVICE_URL` is set. Both were tested with injected fake transports, but no real model was called, the live model path was not tested with credentials, and the Python service is not deployed to a public host.
 - **Accounts and sync:** saved places, preferences, recent searches and dashboard layout are local to this browser. There is no sign-in, database or cross-device persistence.
 - **Shared cache and throttling:** provider responses and GDELT spacing are held in tab memory. Multiple tabs or devices are not coordinated.
@@ -14,7 +14,7 @@ Updated 2026-12-17. This is a functional frontend prototype with an optional ser
 
 - No deployment was made during the audit and no hosting account is connected in this workspace.
 - **Public Vercel deployment:** `https://atlas-pulse-umber.vercel.app` is the repository homepage URL. On 2026-12-17 it returned `302` to `vercel.com/sso-api` and an unauthenticated browser landed on the Vercel login page. The project's Deployment Protection is set to protect production; it must be changed to **Standard Protection** (or turned off) in the Vercel dashboard to make the portfolio demo public while keeping previews protected. No Vercel credentials exist in this workspace to change it.
-- The earlier audit work (including `vercel.json`) is committed on `origin/main` as `c249592`; this pass's Python service, worker proxy and doc updates are uncommitted. The protected production deployment's content could not be inspected.
+- The approved location, air, country, migration, script, clock and doc changes are committed on `main` and pushed to GitHub. Check `DEPLOYMENT.md` for the current Vercel rebuild and protection status.
 - The intended worker runtime is the Cloudflare Worker style runtime in `server/worker.mjs`. Its route, proxy and fallback logic was checked locally with a fake static-assets binding and `node --test`, and the proxy was checked against a real local Python service. It was not run on a real host.
 - Static fallback files are present: `public/_redirects` (built to `dist/_redirects`), `netlify.toml` and `vercel.json`. None was tested on a real Netlify, Cloudflare Pages or Vercel deployment. A local Vite server proves nothing about hosting fallback behaviour.
 - The Python intelligence service was tested on localhost only; no public Python host is configured.
@@ -35,7 +35,7 @@ Updated 2026-12-17. This is a functional frontend prototype with an optional ser
 
 ## Release readiness
 
-- Add credentials through server secrets before enabling REST Countries v5, OpenAQ and live AI answers; never expose keys in browser code.
+- Add credentials through server secrets before enabling OpenAQ station measurements, the optional REST Countries v5 server route and live AI answers; never expose keys in browser code.
 - Deploy the worker or a static fallback to a real host and verify app routes, unknown API JSON 404s and headers there.
 - Verify current provider terms, rate limits, attribution and commercial rights immediately before release.
 - Perform a dedicated screen-reader/keyboard review, automated contrast testing and cross-browser testing. The browser suite checks viewport widths and key keyboard flows only.

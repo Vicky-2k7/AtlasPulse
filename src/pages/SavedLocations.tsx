@@ -51,7 +51,7 @@ export function SavedLocations() {
           </>
         }
         title="Saved locations"
-        description="The places you track. Coordinates drive weather and map views. Places are stored in this browser; air-quality data needs a separate provider setup."
+        description="The places you track. Coordinates drive weather, air quality and map views across every page. Places are stored in this browser."
         actions={
           <>
             <Link to="/map" className={buttonClasses('secondary', 'md')}>
@@ -151,6 +151,12 @@ export function SavedLocations() {
                             : 'Coordinates not set · station and weather panels need them'}
                         </div>
                         {place.placeName ? <div className="mt-0.5 truncate text-[11px] text-muted">{place.placeName}</div> : null}
+                        {place.timezone || place.country ? (
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-dim">
+                            {place.country ? <span>{place.countryCode ? `${place.countryCode} · ` : ''}{place.country}</span> : null}
+                            {place.timezone ? <span className="ap-numeric">{place.timezone}</span> : null}
+                          </div>
+                        ) : null}
                         {place.note ? <div className="mt-0.5 truncate text-[11px] text-dim">{place.note}</div> : null}
                         <div className="mt-0.5 text-[10px] text-dim">Added {formatDateTime(place.createdAt)}</div>
                       </div>
@@ -227,8 +233,8 @@ export function SavedLocations() {
             <ul className="divide-y divide-line text-[11px] leading-relaxed">
               {[
                 ['Saved place', 'Works now, on this device. No key.'],
-                ['City lookup', 'Open-Meteo place search fills coordinates after you choose a result.'],
-                ['Live readings', 'Weather uses public Open-Meteo data. Air quality needs an OpenAQ server key.'],
+                ['City lookup', 'Live Open-Meteo suggestions fill coordinates and timezone after you choose a result.'],
+                ['Live readings', 'Weather and modeled air quality use public Open-Meteo data. OpenAQ ground stations need a server key.'],
               ].map(([title, body]) => (
                 <li key={title} className="px-4 py-3">
                   <div className="text-[11.5px] font-medium text-ink">{title}</div>

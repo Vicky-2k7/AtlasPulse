@@ -86,13 +86,15 @@ export function Dashboard() {
     ? { latitude: activePlace.latitude, longitude: activePlace.longitude }
     : null;
   const data = useDashboardData(activeCoordinates);
-  const resources = [data.weather, data.quakes, data.currency, data.news, data.space];
+  const resources = [data.weather, data.air, data.countries, data.quakes, data.currency, data.news, data.space];
   const connectedCount = resources.filter((resource) => resource.status === 'ready').length;
   const demoActive = resources.some((resource) => resource.demo);
   const demoAir = preferences.demoMode && activePlace && hasCoordinates(activePlace)
     ? demoAirQuality(activePlace.latitude, activePlace.longitude)
     : null;
   const demoCountry = DEMO_COUNTRIES[0] ?? null;
+  const liveAir = data.air.data;
+  const activeCountry = data.countries.data?.find((country) => country.cca2 === activePlace?.countryCode) ?? null;
 
   const events = data.quakes.data ?? [];
   const articles = data.news.data ?? [];
@@ -123,22 +125,33 @@ export function Dashboard() {
     },
     {
       label: 'Air quality',
-      value: demoAir ? formatNumber(demoAir.pm25, 1) : '—',
-      hint: demoAir ? 'Demo dataset · PM2.5 µg/m³' : 'OpenAQ requires a server key',
-      sub: activePlace ? `Nearest station to ${activePlace.label}` : 'Add a place with coordinates',
+      value: demoAir
+        ? formatNumber(demoAir.pm25, 1)
+        : liveAir?.current.pm25 !== null && liveAir?.current.pm25 !== undefined
+          ? formatNumber(liveAir.current.pm25, 1)
+          : '—',
+      hint: demoAir
+        ? 'Demo dataset · PM2.5 µg/m³'
+        : liveAir
+          ? 'Modeled estimate · CAMS via Open-Meteo'
+          : data.air.status === 'error'
+            ? 'Open-Meteo Air Quality unavailable'
+            : 'Open-Meteo Air Quality · PM2.5 µg/m³',
+      sub: activePlace ? `Air quality for ${activePlace.label}` : 'Add a place with coordinates',
     },
   ];
 
   const providerRows = [
-    { name: 'Open-Meteo', status: data.weather.status, stale: data.weather.stale, demo: data.weather.demo, detail: activeCoordinates ? 'Weather and geocoding' : 'Add a saved location with coordinates' },
+    { name: 'Open-Meteo Weather', status: data.weather.status, stale: data.weather.stale, demo: data.weather.demo, detail: activeCoordinates ? 'Weather and geocoding' : 'Add a saved location with coordinates' },
+    { name: 'Open-Meteo Air Quality', status: data.air.status, stale: data.air.stale, demo: data.air.demo, detail: activeCoordinates ? 'Modeled CAMS estimate' : 'Add a saved location with coordinates' },
     { name: 'GDELT Context', status: data.news.status, stale: data.news.stale, demo: data.news.demo, detail: 'News discovery' },
     { name: 'USGS', status: data.quakes.status, stale: data.quakes.stale, demo: data.quakes.demo, detail: 'Earthquake catalogue' },
     { name: 'Frankfurter', status: data.currency.status, stale: data.currency.stale, demo: data.currency.demo, detail: 'Daily reference rates' },
     { name: 'NASA APOD', status: data.space.status, stale: data.space.stale, demo: data.space.demo, detail: 'Astronomy picture feed' },
-    { name: 'OpenAQ', status: preferences.demoMode ? ('ready' as const) : ('idle' as const), stale: false, demo: preferences.demoMode, detail: preferences.demoMode ? 'Demo station readings' : 'Server API key required' },
-    { name: 'REST Countries', status: preferences.demoMode ? ('ready' as const) : ('idle' as const), stale: false, demo: preferences.demoMode, detail: preferences.demoMode ? 'Demo country profiles' : 'Server API key required' },
-    { name: 'AtlasPulse Intelligence', status: preferences.demoMode ? ('ready' as const) : ('ready' as const), stale: false, demo: true, detail: 'Demo assistant available' },
+    { name: 'REST Countries data', status: data.countries.status, stale: data.countries.stale, demo: data.countries.demo, detail: data.countries.demo ? 'Demo country profiles' : 'Public dataset via jsDelivr' },
+    { name: 'AtlasPulse Intelligence', status: 'ready' as const, stale: false, demo: preferences.demoMode, detail: preferences.demoMode ? 'Demo assistant available' : 'Assistant ready' },
   ];
+  const readyProviders = providerRows.filter((provider) => provider.status === 'ready').length;
 
   return (
     <Page className="space-y-5">
@@ -170,8 +183,8 @@ export function Dashboard() {
             <span className="hidden text-line-strong sm:inline" aria-hidden>
               ·
             </span>
-            <Badge tone={demoActive || preferences.demoMode ? 'accent' : connectedCount > 0 ? 'ok' : 'warn'} dot>
-              {demoActive || preferences.demoMode ? 'Demo dataset active' : `${connectedCount} of 8 sources available`}
+            <Badge tone={demoActive || preferences.demoMode ? 'accent' : readyProviders > 0 ? 'ok' : 'warn'} dot>
+              {demoActive || preferences.demoMode ? 'Demo dataset active' : `${readyProviders} of 8 sources available`}
             </Badge>
             <span className="text-[10.5px] text-dim">Local time from this device</span>
           </>
@@ -528,15 +541,31 @@ export function Dashboard() {
                 <Metric label="PM2.5" value={formatNumber(demoAir.pm25, 1)} unit="µg/m³" hint={demoAir.station} />
                 <Metric label="PM10" value={formatNumber(demoAir.pm10, 1)} unit="µg/m³" hint={`${demoAir.distanceKm} km away`} />
               </div>
-            ) : (
+            ) : null}
+            {!demoAir && data.air.status === 'loading' ? <LoadingState label="Loading modeled air quality" rows={2} /> : null}
+            {!demoAir && data.air.error ? (
+              <ErrorState description="Open-Meteo Air Quality did not answer. No substitute reading is shown." onRetry={data.air.refresh} className="py-6" />
+            ) : null}
+            {!demoAir && liveAir ? (
+              <div className="grid grid-cols-2 gap-4 p-4">
+                <Metric label="PM2.5" value={liveAir.current.pm25 !== null ? formatNumber(liveAir.current.pm25, 1) : null} unit={liveAir.units.pm25} hint="Modeled estimate · CAMS" />
+                <Metric label="PM10" value={liveAir.current.pm10 !== null ? formatNumber(liveAir.current.pm10, 1) : null} unit={liveAir.units.pm10} hint="Modeled estimate · CAMS" />
+              </div>
+            ) : null}
+            {!demoAir && !activeCoordinates && data.air.status === 'idle' ? (
               <NotConnectedState
-                provider="OpenAQ"
+                provider="Open-Meteo Air Quality"
                 feature="Air quality"
-                phase="Server key required"
-                note="OpenAQ measurements require a server-side API key, which is not configured."
+                phase="Location required"
+                note="Select a saved place with coordinates to load a modeled air-quality estimate."
                 compact
               />
-            )}
+            ) : null}
+            {!demoAir && activeCoordinates ? (
+              <CardFooter className="py-2">
+                <SourceMeta provider="Open-Meteo Air Quality · CAMS" fetchedAt={data.air.fetchedAt} stale={data.air.stale} demo={data.air.demo} showIcon={false} note="modeled estimate" />
+              </CardFooter>
+            ) : null}
           </Card>
 
           {/* Country intelligence */}
@@ -555,15 +584,36 @@ export function Dashboard() {
                 </p>
                 <p className="mt-2 text-[10.5px] text-dim">Capital {demoCountry.capital} · {demoCountry.region} · demo profile</p>
               </div>
-            ) : (
-              <NotConnectedState
-                provider="REST Countries v5"
-                feature="Country profiles"
-                phase="Server key required"
-                note="Country records need the secure server route. No placeholder country data is shown."
-                compact
-              />
-            )}
+            ) : null}
+            {!preferences.demoMode && data.countries.status === 'loading' ? <LoadingState label="Loading country dataset" rows={2} /> : null}
+            {!preferences.demoMode && data.countries.error ? (
+              <ErrorState description="Country dataset did not answer. No substitute profile is shown." onRetry={data.countries.refresh} className="py-6" />
+            ) : null}
+            {!preferences.demoMode && activeCountry ? (
+              <div className="p-4">
+                <div className="ap-telemetry-label">{activeCountry.flag} {activeCountry.name}</div>
+                <p className="ap-numeric mt-2 text-[18px] leading-none text-ink">
+                  {formatNumber(activeCountry.population, 0)} <span className="text-[11px] text-dim">people</span>
+                </p>
+                <p className="mt-2 text-[10.5px] text-dim">
+                  Capital {activeCountry.capital.join(', ') || '—'} · {activeCountry.region}
+                  {activeCountry.callingCodes.length ? ` · ${activeCountry.callingCodes[0]}` : ''}
+                </p>
+              </div>
+            ) : null}
+            {!preferences.demoMode && data.countries.status === 'ready' && !activeCountry ? (
+              <div className="p-4 text-[11px] leading-relaxed text-muted">
+                {activePlace?.countryCode
+                  ? `No country record matched ${activePlace.countryCode}.`
+                  : 'Select a location added through place search to link its country profile, or open the explorer.'}
+                <span className="mt-1 block text-[10.5px] text-dim">{data.countries.data?.length ?? 0} live country profiles ready</span>
+              </div>
+            ) : null}
+            {!preferences.demoMode ? (
+              <CardFooter className="py-2">
+                <SourceMeta provider="REST Countries dataset · ODbL via jsDelivr" fetchedAt={data.countries.fetchedAt} stale={data.countries.stale} demo={data.countries.demo} showIcon={false} />
+              </CardFooter>
+            ) : null}
           </Card>
         </div>
       </div>

@@ -19,11 +19,11 @@ interface ProviderRow {
 const PROVIDERS: ProviderRow[] = [
   {
     provider: 'Open-Meteo',
-    purpose: 'Weather and place search',
+    purpose: 'Weather, air quality and place search',
     auth: 'No key',
     limit: 'Free tier is non-commercial',
     status: 'connected',
-    note: 'Forecast and explicit place search are implemented',
+    note: 'Forecast, modeled CAMS air quality and explicit place search are implemented',
     link: 'https://open-meteo.com/',
   },
   {
@@ -56,10 +56,10 @@ const PROVIDERS: ProviderRow[] = [
   {
     provider: 'REST Countries',
     purpose: 'Country profiles',
-    auth: 'Key required',
-    limit: 'v5 server credential required',
-    status: 'requires key',
-    note: 'Not connected; verify current quota and terms before setup',
+    auth: 'No key for dataset',
+    limit: 'Public dataset snapshot, 24 h cache',
+    status: 'connected',
+    note: 'Live dataset via jsDelivr; an optional v5 key can override through a server route',
     link: 'https://restcountries.com/',
   },
   {
@@ -73,11 +73,11 @@ const PROVIDERS: ProviderRow[] = [
   },
   {
     provider: 'OpenAQ',
-    purpose: 'Air-quality measurements',
+    purpose: 'Ground-station measurements (optional)',
     auth: 'Key required',
     limit: 'Server credential required',
     status: 'requires key',
-    note: 'Not connected; coverage and dataset licences vary',
+    note: 'Optional station readings; modeled CAMS estimates load without a key. Coverage and licences vary',
     link: 'https://openaq.org/',
   },
   {
@@ -153,7 +153,7 @@ export function About() {
         meta={
           <>
         <Badge tone="neutral">v0.3.0 · Local prototype</Badge>
-            <Badge tone="accent">5 public feeds integrated</Badge>
+            <Badge tone="accent">7 public feeds integrated</Badge>
           </>
         }
       />
@@ -204,8 +204,8 @@ export function About() {
               ['NASA', 'Credits and rights vary by APOD entry'],
               ['GDELT', 'Articles remain the property of their publishers'],
               ['Frankfurter', 'Daily blended official-source rates; underlying sources keep their own reuse terms'],
-              ['REST Countries', 'Review the current v5 terms before release'],
-              ['OpenAQ', 'Source datasets carry their own licences and attribution requirements'],
+              ['REST Countries', 'Public dataset snapshot (countriesV3.1.json) · ODbL 1.0'],
+              ['OpenAQ', 'Optional station source; datasets carry their own licences and attribution requirements'],
             ].map(([name, credit]) => (
               <div key={name} className="flex flex-col gap-0.5 px-4 py-2.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                 <span className="text-[11.5px] text-ink">{name}</span>
@@ -219,9 +219,9 @@ export function About() {
           <Card className="divide-y divide-line">
             {[
               ['Frontend foundation', 'Routes, shell, local preferences', 'ok'],
-              ['Public data feeds', 'Weather, news, rates, earthquakes, NASA', 'ok'],
+              ['Public data feeds', 'Weather, air quality, countries, news, rates, earthquakes, NASA', 'ok'],
               ['Place search and map layer', 'Open-Meteo geocoding and USGS overlay', 'ok'],
-              ['Credentialed providers', 'REST Countries and OpenAQ server keys', 'pending'],
+              ['Optional credentialed feeds', 'OpenAQ station key and live assistant model', 'pending'],
               ['Assistant and accounts', 'Secure model and identity services', 'pending'],
               ['Release readiness', 'Provider terms, testing and deployment setup', 'pending'],
             ].map(([phase, label, state]) => (
@@ -255,10 +255,10 @@ export function About() {
         <ul className="grid gap-2 p-4 text-[11.5px] leading-relaxed text-muted sm:grid-cols-2">
           {[
             'Public source requests run from the browser; no server proxy or account service is configured.',
-            'REST Countries v5 and OpenAQ require secure server-side keys.',
+            'OpenAQ ground-station measurements and the live assistant require secure server-side keys.',
             'Saved places and preferences are stored only in this browser.',
-            'The assistant cannot answer until a server-side model is configured.',
-            'Country search is unavailable until the v5 key and secure route are configured.',
+            'Modeled air-quality values are CAMS estimates, not ground-station measurements.',
+            'Ground-station measurements are unavailable until OPENAQ_API_KEY is set on a server route.',
             'The map has a USGS earthquake layer; weather and air-quality overlays are not implemented.',
             'The product name and domain are not cleared for trademark use.',
             'Open-Meteo free tier is non-commercial only.',

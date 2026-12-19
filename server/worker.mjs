@@ -34,11 +34,51 @@ function isHttpUrl(value) {
   }
 }
 
-async function fetchJson(url, options = {}) {
+async function fetchJson(url, options = {}, fetchImpl = fetch) {
   const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined;
-  const response = await fetch(url, { ...options, signal });
+  const response = await fetchImpl(url, { ...options, signal });
   if (!response.ok) throw new Error(`upstream HTTP ${response.status}`);
   return response.json();
+}
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const toRad = (value) => (value * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function parameterName(parameter) {
+  const name = typeof parameter?.name === 'string' ? parameter.name.toLowerCase() : '';
+  return name === 'pm2.5' ? 'pm25' : name;
+}
+
+function distanceKm(originLat, originLon, location) {
+  const lat = Number(location?.coordinates?.latitude);
+  const lon = Number(location?.coordinates?.longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  return Number(haversineKm(originLat, originLon, lat, lon).toFixed(1));
+}
+
+function extractLatestReadings(payload) {
+  const results = Array.isArray(payload?.results) ? payload.results : [];
+  let pm25 = null;
+  let pm10 = null;
+  let measuredAt = null;
+  for (const result of results) {
+    const sensors = Array.isArray(result?.sensors) ? result.sensors : [];
+    for (const sensor of sensors) {
+      const name = parameterName(sensor?.parameter);
+      const value = Number(sensor?.latest?.value);
+      if ((name !== 'pm25' && name !== 'pm10') || !Number.isFinite(value)) continue;
+      const stamp = sensor?.latest?.datetime?.utc || sensor?.latest?.datetime?.local || null;
+      if (typeof stamp === 'string' && (!measuredAt || stamp > measuredAt)) measuredAt = stamp;
+      if (name === 'pm25' && pm25 === null) pm25 = value;
+      if (name === 'pm10' && pm10 === null) pm10 = value;
+    }
+  }
+  return { pm25, pm10, measuredAt };
 }
 
 export function healthReport(env) {
@@ -47,6 +87,8 @@ export function healthReport(env) {
     status: 'ok',
     providers: {
       openMeteo: { mode: 'public', status: 'ok' },
+      openMeteoAir: { mode: 'public', status: 'ok' },
+      countriesDataset: { mode: 'public', status: 'ok' },
       gdelt: { mode: 'public', status: 'ok' },
       frankfurter: { mode: 'public', status: 'ok' },
       usgs: { mode: 'public', status: 'ok' },
@@ -93,7 +135,7 @@ async function handleCountries(request, env) {
   }
 }
 
-async function handleAir(request, env) {
+async function handleAir(request, env, fetchImpl = fetch) {
   if (request.method !== 'GET') return json({ error: 'METHOD_NOT_ALLOWED', message: 'Use GET.' }, 405);
   const params = new URL(request.url).searchParams;
   const latitude = Number(params.get('lat'));
@@ -109,14 +151,45 @@ async function handleAir(request, env) {
     return json({ error: 'NOT_CONFIGURED', message: 'OpenAQ v3 needs OPENAQ_API_KEY on the server.' }, 503);
   }
   const base = (env.OPENAQ_BASE_URL || 'https://api.openaq.org/v3').replace(/\/$/, '');
+  const headers = { Accept: 'application/json', 'X-API-Key': env.OPENAQ_API_KEY };
   try {
     const payload = await fetchJson(
-      `${base}/locations?coordinates=${latitude},${longitude}&radius=${radius}&limit=10`,
-      { headers: { Accept: 'application/json', 'X-API-Key': env.OPENAQ_API_KEY } },
+      `${base}/locations?coordinates=${latitude},${longitude}&radius=${radius}&limit=8`,
+      { headers },
+      fetchImpl,
     );
+    const locations = (Array.isArray(payload?.results) ? payload.results : []).slice(0, 8);
+    const stations = await Promise.all(locations.map(async (location) => {
+      let readings = { pm25: null, pm10: null, measuredAt: null };
+      try {
+        const latest = await fetchJson(`${base}/locations/${location.id}/latest`, { headers }, fetchImpl);
+        readings = extractLatestReadings(latest);
+      } catch {
+        // A station without a latest reading is still listed with blank values.
+      }
+      const lat = Number(location?.coordinates?.latitude);
+      const lon = Number(location?.coordinates?.longitude);
+      return {
+        id: String(location?.id ?? ''),
+        name: typeof location?.name === 'string' ? location.name : `Station ${location?.id ?? 'unknown'}`,
+        country: typeof location?.country === 'string' ? location.country : (location?.country?.name ?? ''),
+        latitude: Number.isFinite(lat) ? lat : null,
+        longitude: Number.isFinite(lon) ? lon : null,
+        distanceKm: distanceKm(latitude, longitude, location),
+        ...readings,
+      };
+    }));
+    stations.sort((left, right) => (left.distanceKm ?? Infinity) - (right.distanceKm ?? Infinity));
     return json({
-      data: payload?.results ?? [],
-      meta: { provider: 'OpenAQ v3', fetchedAt: new Date().toISOString(), radiusMetres: radius },
+      data: stations,
+      meta: {
+        provider: 'OpenAQ v3',
+        fetchedAt: new Date().toISOString(),
+        radiusMetres: radius,
+        unit: 'µg/m³',
+        kind: 'ground-station-measurements',
+        count: stations.length,
+      },
     });
   } catch {
     return json({ error: 'UPSTREAM_ERROR', message: 'OpenAQ did not answer. No cached or sample data is substituted.' }, 502);
@@ -184,7 +257,7 @@ export async function handleApi(request, env, fetchImpl = fetch) {
     return json(healthReport(env));
   }
   if (path === '/api/countries') return handleCountries(request, env);
-  if (path === '/api/air') return handleAir(request, env);
+  if (path === '/api/air') return handleAir(request, env, fetchImpl);
   if (path === '/api/intelligence' || path === '/api/briefing') {
     return handleIntelligence(request, env, fetchImpl);
   }

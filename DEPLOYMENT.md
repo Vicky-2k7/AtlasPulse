@@ -14,7 +14,7 @@ On 2026-12-17 that URL was checked with `curl` and with an unauthenticated Chrom
 
 ## 2. Public Vercel deployment
 
-The repository `main` branch is connected to the Vercel project. The earlier audit work, including `vercel.json`, is committed and pushed to `origin/main` as `c249592`. This pass's changes (Python service, worker proxy and doc updates) are uncommitted. Because the production deployment is protected, its deployed content could not be inspected; the `302` to Vercel Authentication was re-confirmed on 2026-12-17 after `c249592` was on `origin/main`.
+The repository `main` branch is connected to the Vercel project. The approved functional-improvements pass (including location search, live air quality, live countries, migration, scripts, docs and the IST clock) is committed and pushed to `origin/main`. Earlier work is at `c249592` and `7e1ba72`. Check the production URL after Vercel rebuilds; if Deployment Protection is still on, unauthenticated visitors will be redirected to the Vercel login page.
 
 To make the production site public while keeping preview deployments protected:
 

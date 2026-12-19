@@ -68,13 +68,13 @@ export function Sidebar() {
         <div className="ap-glass rounded-md border border-line p-3">
           <div className="flex items-center justify-between text-[10px] tracking-[0.08em] text-dim uppercase">
             <span>Build stage</span>
-            <span className="ap-numeric text-accent">5 feeds</span>
+            <span className="ap-numeric text-accent">8 feeds</span>
           </div>
           <p className="mt-1.5 text-[11.5px] leading-snug text-muted">
-            Public feeds are live. Demo mode covers offline use. Country and air keys add live data later.
+            Public feeds are live. Demo mode covers offline use. OpenAQ station readings need a server key.
           </p>
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-2">
-            <div className="h-full w-[58%] rounded-full bg-accent" />
+            <div className="h-full w-[88%] rounded-full bg-accent" />
           </div>
         </div>
       </div>

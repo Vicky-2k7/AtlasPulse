@@ -10,8 +10,6 @@ import { Metric } from '@/components/ui/Provenance';
 import { WIDGETS, useWidgetLayout, widgetById } from '@/features/dashboard/widgets';
 import { useDashboardData } from '@/features/dashboard/useDashboardData';
 import { DailyBriefing } from '@/features/intelligence/DailyBriefing';
-import { usePreferences } from '@/features/preferences/usePreferences';
-import { demoAirQuality } from '@/features/demo/demoData';
 import { hasCoordinates, useSavedLocations } from '@/features/saved/useSavedLocations';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { weatherCodeLabel } from '@/lib/weather';
@@ -27,7 +25,6 @@ function stateFor(status: 'idle' | 'loading' | 'ready' | 'error', hasData = true
 
 export function MyDashboard() {
   const { layout, toggleHidden, move, reset } = useWidgetLayout();
-  const { preferences } = usePreferences();
   const { locations, selectedId, defaultId } = useSavedLocations();
   const [customising, setCustomising] = useState(false);
   const activePlace = locations.find((place) => place.id === selectedId)
@@ -37,9 +34,6 @@ export function MyDashboard() {
     ? { latitude: activePlace.latitude, longitude: activePlace.longitude }
     : null;
   const data = useDashboardData(coordinates);
-  const demoAir = preferences.demoMode && coordinates
-    ? demoAirQuality(coordinates.latitude, coordinates.longitude)
-    : null;
 
   const visible = layout.order
     .map((id) => widgetById(id))
@@ -89,19 +83,34 @@ export function MyDashboard() {
         </WidgetBlock>
       );
     }
-    if (demoAir) {
+    if (widget.id === 'air') {
+      const air = data.air.data?.current;
       return (
-        <WidgetBlock key={widget.id} widget={widget} route={route} state="ready" showSource={false}>
-          <div className="grid grid-cols-2 gap-3 p-4">
-            <Metric label="PM2.5" value={demoAir.pm25} unit="µg/m³" hint={demoAir.station} />
-            <Metric label="PM10" value={demoAir.pm10} unit="µg/m³" hint={`${demoAir.distanceKm} km away`} />
-          </div>
+        <WidgetBlock
+          key={widget.id}
+          widget={widget}
+          route={route}
+          state={stateFor(data.air.status, Boolean(air))}
+          fetchedAt={data.air.fetchedAt}
+          stale={data.air.stale}
+          demo={data.air.demo}
+          onRetry={data.air.refresh}
+          notConfiguredNote={`Add coordinates to ${activePlace?.label ?? 'a saved place'} to load a modeled air-quality estimate.`}
+        >
+          {air ? (
+            <div className="grid grid-cols-2 gap-3 p-4">
+              <Metric label="PM2.5" value={air.pm25 ?? null} unit={data.air.data?.units.pm25 ?? 'µg/m³'} hint="Modeled estimate · CAMS" />
+              <Metric label="PM10" value={air.pm10 ?? null} unit={data.air.data?.units.pm10 ?? 'µg/m³'} hint="Modeled estimate · CAMS" />
+              <Metric label="US AQI" value={air.usAqi ?? null} hint="Provider value" />
+              <Metric label="Model time" value={air.time ? formatDateTime(new Date(air.time)) : null} hint={data.air.data?.timezone ?? 'Local timezone'} />
+            </div>
+          ) : null}
         </WidgetBlock>
       );
     }
-    const provider = 'OpenAQ measurements require a server-side API key, which is not configured.';
+    const provider = 'This widget needs a connected provider.';
     return <WidgetBlock key={widget.id} widget={widget} route={route} state="not_configured" notConfiguredNote={provider} />;
-  }, [activePlace?.label, data, locations, demoAir]);
+  }, [activePlace?.label, data, locations]);
 
   return (
     <Page className="space-y-6">

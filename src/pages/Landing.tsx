@@ -20,13 +20,13 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { cn } from '@/lib/cn';
 
 const SOURCES = [
-  { name: 'Open-Meteo', role: 'Weather and place search', state: 'Implemented' },
+  { name: 'Open-Meteo', role: 'Weather, air quality and place search', state: 'Implemented' },
   { name: 'GDELT Context', role: 'News discovery', state: 'Implemented' },
   { name: 'Frankfurter', role: 'Reference rates', state: 'Implemented' },
   { name: 'USGS', role: 'Earthquakes', state: 'Implemented' },
-  { name: 'REST Countries', role: 'Country data', state: 'Server key required' },
+  { name: 'REST Countries', role: 'Country profiles', state: 'Live dataset' },
   { name: 'NASA APOD', role: 'Space', state: 'Implemented' },
-  { name: 'OpenAQ', role: 'Air quality', state: 'Server key required' },
+  { name: 'OpenAQ', role: 'Optional station readings', state: 'Server key optional' },
   { name: 'OpenStreetMap', role: 'Map tiles', state: 'Implemented' },
 ] as const;
 
@@ -299,8 +299,8 @@ export function Landing() {
             </ul>
             <p className="mt-4 max-w-2xl text-[11px] leading-relaxed text-dim">
               “Implemented” means the public-source adapter and page are wired; it does not promise current uptime.
-              Live fetch status, timestamps and failures appear on each data page. Country and air-quality providers
-              still require secure server credentials.
+              Live fetch status, timestamps and failures appear on each data page. Country profiles and modeled air
+              quality are public live data; OpenAQ ground stations and the live assistant stay explicit setup states.
             </p>
           </div>
         </section>
@@ -368,11 +368,12 @@ export function Landing() {
               <div>
                 <div className="text-[10px] tracking-[0.16em] text-dim uppercase">Current build</div>
                 <h2 className="mt-2 text-[20px] font-semibold text-ink">
-                  Public feeds are wired; credentialed services remain explicit setup states.
+                  Public feeds are wired; optional credentialed services remain explicit setup states.
                 </h2>
                 <p className="mt-2 max-w-[60ch] text-[12px] leading-relaxed text-muted">
-                  Weather, news, reference rates, earthquakes and NASA APOD use public providers. Country data,
-                  air quality and the assistant need secure server-side credentials; accounts are not configured.
+                  Weather, air quality, country profiles, news, reference rates, earthquakes and NASA APOD use public
+                  providers. Optional OpenAQ ground stations and the live assistant need server-side credentials;
+                  accounts are not configured.
                 </p>
               </div>
               <Link to="/dashboard" className={buttonClasses('primary', 'lg', 'shrink-0')}>

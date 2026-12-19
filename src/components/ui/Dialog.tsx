@@ -7,6 +7,10 @@ import { cn } from '@/lib/cn';
 /**
  * Accessible modal. Escape closes, the backdrop closes, focus starts inside and
  * returns to the trigger when it closes. Focus is trapped with a simple loop.
+ *
+ * The open effect must depend only on `open`. Callers usually pass a new
+ * `onClose` arrow on every render; if the effect depended on `onClose`, each
+ * parent render would move focus back into the dialog while the user types.
  */
 export function Dialog({
   open,
@@ -27,28 +31,32 @@ export function Dialog({
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<Element | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
     previousFocus.current = document.activeElement;
     const panel = panelRef.current;
-    const focusable = panel?.querySelector<HTMLElement>(
-      'input, select, textarea, button, [href], [tabindex]:not([tabindex="-1"])',
-    );
-    focusable?.focus();
+    const selector = 'input, select, textarea, button, [href], [tabindex]:not([tabindex="-1"])';
+    const initial =
+      panel?.querySelector<HTMLElement>('[data-autofocus]') ??
+      panel?.querySelector<HTMLElement>(selector);
+    initial?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab' || !panel) return;
-      const items = Array.from(
-        panel.querySelectorAll<HTMLElement>(
-          'input, select, textarea, button, [href], [tabindex]:not([tabindex="-1"])',
-        ),
-      ).filter((el) => !el.hasAttribute('disabled'));
+      const items = Array.from(panel.querySelectorAll<HTMLElement>(selector)).filter(
+        (el) => !el.hasAttribute('disabled'),
+      );
       const first = items[0];
       const last = items[items.length - 1];
       if (!first || !last) return;
@@ -56,6 +64,9 @@ export function Dialog({
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      } else if (!panel.contains(document.activeElement)) {
         event.preventDefault();
         first.focus();
       }
@@ -69,7 +80,7 @@ export function Dialog({
       document.body.style.overflow = overflow;
       if (previousFocus.current instanceof HTMLElement) previousFocus.current.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -77,7 +88,7 @@ export function Dialog({
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <div
         className="absolute inset-0 bg-black/60 ap-fade-in backdrop-blur-[2px]"
-        onClick={onClose}
+        onClick={() => onCloseRef.current()}
         aria-hidden
       />
       <div

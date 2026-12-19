@@ -236,7 +236,7 @@ export function Weather() {
                   { icon: Sunrise, label: 'Sunrise', value: data?.daily.sunrise[0] ? clockTime(data.daily.sunrise[0]) : '—' },
                   { icon: Sunset, label: 'Sunset', value: data?.daily.sunset[0] ? clockTime(data.daily.sunset[0]) : '—' },
                   { icon: Droplets, label: 'Daylight', value: data?.daily.sunrise[0] && data.daily.sunset[0] ? `${((Date.parse(data.daily.sunset[0]) - Date.parse(data.daily.sunrise[0])) / 3_600_000).toFixed(1)} h` : '—' },
-                  { icon: Wind, label: 'Timezone', value: data?.timezone ?? '—' },
+                  { icon: Wind, label: 'Timezone', value: data?.timezone || selected.timezone || '—' },
                 ].map((row) => (
                   <div key={row.label} className="flex items-center justify-between px-4 py-2.5">
                     <span className="flex items-center gap-2 text-[11.5px] text-muted">

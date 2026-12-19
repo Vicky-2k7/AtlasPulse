@@ -1,6 +1,6 @@
 # Database Schema
 
-Target: Cloudflare D1 (SQLite 3). Portable SQL, no SQLite-only extension functions. One migration file per change, numbered: `migrations/0001_init.sql`.
+Target: Cloudflare D1 (SQLite 3). Portable SQL, no SQLite-only extension functions. One migration file per change, numbered: `migrations/0001_init.sql`. The initial migration file is present in `migrations/0001_init.sql` and matches this document. The current browser prototype still stores user places and preferences in localStorage; the schema is the target for server persistence.
 
 Conventions:
 - IDs are text UUIDv4 generated on the server (`crypto.randomUUID()`).
@@ -40,15 +40,21 @@ CREATE TABLE user_preferences (
 
 ```sql
 CREATE TABLE saved_locations (
-  id          TEXT PRIMARY KEY,
-  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  label       TEXT NOT NULL,
-  latitude    REAL NOT NULL,
-  longitude   REAL NOT NULL,
+  id           TEXT PRIMARY KEY,
+  user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  label        TEXT NOT NULL,
+  place_name   TEXT,                -- resolved place name from geocoding
+  latitude     REAL NOT NULL,
+  longitude    REAL NOT NULL,
+  country      TEXT,
   country_code TEXT,
-  timezone    TEXT,
-  sort_order  INTEGER NOT NULL DEFAULT 0,
-  created_at  INTEGER NOT NULL,
+  admin1       TEXT,
+  timezone     TEXT,                -- IANA timezone from geocoding
+  population   INTEGER,
+  note         TEXT,
+  sort_order   INTEGER NOT NULL DEFAULT 0,
+  created_at   INTEGER NOT NULL,
+  updated_at   INTEGER NOT NULL,
   UNIQUE (user_id, latitude, longitude)
 );
 CREATE INDEX idx_saved_locations_user ON saved_locations(user_id, sort_order);
@@ -174,6 +180,7 @@ CREATE TABLE countries (
   capital     TEXT,
   population  INTEGER,
   area_km2    REAL,
+  calling_codes TEXT,               -- JSON array, e.g. ["+91"]
   currency_codes TEXT,              -- JSON array
   languages   TEXT,                 -- JSON array
   borders     TEXT,                 -- JSON array of alpha-3
@@ -221,6 +228,32 @@ CREATE INDEX idx_quakes_mag ON earthquakes(magnitude DESC, time_ms DESC);
 ```
 
 `news_articles` and `earthquakes` act as a durable cache and a fallback when a provider is down. They are pruned: news after 30 days, quakes after 30 days.
+
+## 6b. Air-quality history
+
+```sql
+CREATE TABLE air_quality_hourly (
+  id          TEXT PRIMARY KEY,
+  latitude    REAL NOT NULL,
+  longitude   REAL NOT NULL,
+  location_id TEXT,
+  station_id  TEXT,
+  kind        TEXT NOT NULL CHECK (kind IN ('modeled', 'station')), -- modeled CAMS vs OpenAQ station
+  provider    TEXT NOT NULL,
+  observed_at INTEGER NOT NULL,
+  pm25        REAL,
+  pm10        REAL,
+  us_aqi      INTEGER,
+  ozone       REAL,
+  no2         REAL,
+  fetched_at  INTEGER NOT NULL,
+  UNIQUE (provider, kind, station_id, latitude, longitude, observed_at)
+);
+CREATE INDEX idx_air_quality_place_time
+  ON air_quality_hourly(latitude, longitude, kind, observed_at DESC);
+```
+
+The `kind` column keeps modeled Open-Meteo CAMS estimates separate from OpenAQ ground-station measurements so they are never mixed in the UI.
 
 ## 7. Rate limiting
 
